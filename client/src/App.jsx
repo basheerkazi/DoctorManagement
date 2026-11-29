@@ -13,12 +13,14 @@ import BillForm from './pages/BillForm'
 import ReceiptPrint from './pages/ReceiptPrint'
 import Medicines from './pages/Medicines'
 import Reports from './pages/Reports'
+import Opd from './pages/Opd'
 import Settings from './pages/Settings'
 
 function Layout({ children }) {
   const nav = useNavigate()
+  const loc = useLocation()
   const links = [
-    ['/', 'Dashboard'], ['/appointments', 'Appointments'], ['/patients', 'Patients'],
+    ['/', 'Dashboard'], ['/opd', 'OPD'], ['/appointments', 'Appointments'], ['/patients', 'Patients'],
     ['/bills', 'Bills'], ['/medicines', 'Medicines'], ['/reports', 'Reports'], ['/settings', 'Settings'],
   ]
   return (
@@ -28,7 +30,7 @@ function Layout({ children }) {
         {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
         <button className="link logout" onClick={() => { auth.clear(); nav('/login') }}>Log out</button>
       </aside>
-      <main className="content">{children}</main>
+      <main className="content" style={loc.pathname === '/opd' ? { maxWidth: 'none' } : {}}>{children}</main>
     </div>
   )
 }
@@ -50,6 +52,7 @@ export default function App() {
           <Layout>
             <Routes>
               <Route path="/" element={<Dashboard />} />
+              <Route path="/opd" element={<Opd />} />
               <Route path="/patients" element={<Patients />} />
               <Route path="/patients/new" element={<PatientForm />} />
               <Route path="/patients/:id" element={<PatientDetail />} />

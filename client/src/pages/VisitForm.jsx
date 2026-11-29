@@ -23,12 +23,20 @@ function MedicineInput({ value, onChange, onPick }) {
   )
 }
 
+// Route page: /visits/new?patientId=..&appointmentId=..  and  /visits/:id/edit
 export default function VisitForm() {
   const { id } = useParams()
   const [sp] = useSearchParams()
   const nav = useNavigate()
-  const [patientId, setPatientId] = useState(Number(sp.get('patientId')) || null)
-  const appointmentId = sp.get('appointmentId')
+  return <VisitEditor visitId={id} patientId={Number(sp.get('patientId')) || null} appointmentId={sp.get('appointmentId')}
+    onSaved={(r, andPrint) => nav(andPrint ? '/print/prescription/' + r.id : '/patients/' + r.patientId)}
+    onCancel={() => nav(-1)} />
+}
+
+// Consultation form, also used inside the OPD screen.
+export function VisitEditor({ visitId, patientId: initialPatientId, appointmentId, onSaved, onCancel, hideHeader }) {
+  const id = visitId
+  const [patientId, setPatientId] = useState(initialPatientId)
   const [patient, setPatient] = useState(null)
   const [lastVisit, setLastVisit] = useState(null)
   const [v, setV] = useState(empty)
@@ -64,17 +72,17 @@ export default function VisitForm() {
     if (!id) delete body.visitDate
     try {
       const r = id ? await api.put('/visits/' + id, body) : await api.post('/visits' + (appointmentId ? '?appointmentId=' + appointmentId : ''), body)
-      nav(andPrint ? '/print/prescription/' + r.id : '/patients/' + patientId)
+      onSaved(r, andPrint)
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
 
   if (!patientId) return <div className="error">No patient selected. Open a patient and click "New visit".</div>
   return (
     <>
-      <h1>{id ? 'Edit visit' : 'New visit'}{patient && <> · <Link to={'/patients/' + patient.id}>{patient.fullName}</Link> <span className="muted" style={{ fontSize: 14 }}>{ageText(patient)} {patient.gender}</span></>}</h1>
+      {!hideHeader && <h1>{id ? 'Edit visit' : 'New visit'}{patient && <> · <Link to={'/patients/' + patient.id}>{patient.fullName}</Link> <span className="muted" style={{ fontSize: 14 }}>{ageText(patient)} {patient.gender}</span></>}</h1>}
       {err && <div className="error">{err}</div>}
-      {patient?.allergies && <div className="error">Allergies: {patient.allergies}</div>}
-      {lastVisit && <p className="muted">Last visit {fmtDate(lastVisit.visitDate)}: {lastVisit.diagnosis || 'no diagnosis noted'}</p>}
+      {!hideHeader && patient?.allergies && <div className="error">Allergies: {patient.allergies}</div>}
+      {!hideHeader && lastVisit && <p className="muted">Last visit {fmtDate(lastVisit.visitDate)}: {lastVisit.diagnosis || 'no diagnosis noted'}</p>}
 
       <div className="card">
         <div className="row">
@@ -130,7 +138,7 @@ export default function VisitForm() {
       <div className="toolbar">
         <button disabled={busy} onClick={() => save(true)}>Save and print prescription</button>
         <button disabled={busy} className="secondary" onClick={() => save(false)}>Save only</button>
-        <button className="secondary" onClick={() => nav(-1)}>Cancel</button>
+        {onCancel && <button className="secondary" onClick={onCancel}>Cancel</button>}
       </div>
     </>
   )

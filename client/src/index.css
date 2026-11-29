@@ -64,3 +64,13 @@ td.num, th.num { text-align: right; }
   .no-print, .print-actions { display: none !important; }
   .print-page { border: 0; margin: 0; padding: 0; max-width: none; min-height: 0; }
 }
+
+/* OPD screen */
+.opd { display: grid; grid-template-columns: 290px 1fr; gap: 16px; align-items: start; }
+.opd-queue { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.opd-item { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+.opd-item:hover { background: #f1f7f6; }
+.opd-item.active { background: #e3f5ef; border-color: #99d5cf; }
+.opd-item .tok { font-weight: 700; font-size: 16px; color: var(--primary); min-width: 34px; }
+.opd-summary h1 { margin: 0; flex: 1; }
+@media (max-width: 900px) { .opd { grid-template-columns: 1fr; } .opd-queue { position: static; max-height: none; } }

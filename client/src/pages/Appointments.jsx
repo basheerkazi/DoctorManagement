@@ -59,7 +59,7 @@ export default function Appointments() {
               <td><span className={'badge ' + a.status}>{a.status}</span></td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 {a.status === 'Scheduled' && <>
-                  <Link className="btn small" to={`/visits/new?patientId=${a.patientId}&appointmentId=${a.id}`}>Start visit</Link>{' '}
+                  <Link className="btn small" to={'/opd?appt=' + a.id}>Open in OPD</Link>{' '}
                   <button className="small secondary" onClick={() => setStatus(a, 'Cancelled')}>Cancel</button>{' '}
                   <button className="small secondary" onClick={() => setStatus(a, 'NoShow')}>No-show</button>{' '}
                 </>}

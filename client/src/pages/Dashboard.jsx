@@ -19,6 +19,7 @@ export default function Dashboard() {
         <h1>Today</h1>
         <Link className="btn" to="/patients/new">+ New patient</Link>
         <Link className="btn secondary" to="/appointments">+ Appointment</Link>
+        <Link className="btn" to="/opd">Start OPD</Link>
       </div>
       <div className="stats">
         <div className="stat"><div className="l">Appointments today</div><div className="v">{d.appointmentsToday}</div></div>
@@ -37,7 +38,7 @@ export default function Dashboard() {
                 <td>#{a.tokenNo}</td>
                 <td><Link to={'/patients/' + a.patientId}>{a.patient?.fullName}</Link></td>
                 <td>{a.reason}</td>
-                <td><Link className="btn small" to={`/visits/new?patientId=${a.patientId}&appointmentId=${a.id}`}>Start visit</Link></td>
+                <td><Link className="btn small" to={'/opd?appt=' + a.id}>Open in OPD</Link></td>
               </tr>))}
             </tbody></table>
         )}
