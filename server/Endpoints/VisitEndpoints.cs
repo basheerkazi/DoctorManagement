@@ -5,6 +5,18 @@ namespace ClinicDesk.Api.Endpoints;
 
 public static class VisitEndpoints
 {
+    // Adds any prescribed medicine that is not yet in the medicine list, using this prescription's dosage as default.
+    static async Task AddNewMedicines(AppDb db, IEnumerable<PrescriptionItem> items)
+    {
+        var known = (await db.Medicines.Select(m => m.Name.ToLower()).ToListAsync()).ToHashSet();
+        foreach (var i in items)
+        {
+            var name = i.MedicineName.Trim();
+            if (name.Length == 0 || !known.Add(name.ToLower())) continue;
+            db.Medicines.Add(new Medicine { Name = name, DefaultDosage = i.Dosage, DefaultTiming = i.Timing, DefaultDays = i.Days });
+        }
+    }
+
     public static void MapVisits(this RouteGroupBuilder g)
     {
         g.MapGet("/visits", async (DateOnly? from, DateOnly? to, AppDb db) =>
@@ -29,6 +41,7 @@ public static class VisitEndpoints
             db.Visits.Add(v);
             if (appointmentId is int aid && await db.Appointments.FindAsync(aid) is { } appt)
                 appt.Status = "Completed";
+            await AddNewMedicines(db, v.Items);
             await db.SaveChangesAsync();
             return Results.Created($"/api/visits/{v.Id}", v);
         });
@@ -43,6 +56,7 @@ public static class VisitEndpoints
             db.PrescriptionItems.RemoveRange(v.Items);
             v.Items = input.Items.Where(i => !string.IsNullOrWhiteSpace(i.MedicineName))
                 .Select(i => { i.Id = 0; i.VisitId = id; return i; }).ToList();
+            await AddNewMedicines(db, v.Items);
             await db.SaveChangesAsync();
             return Results.Ok(v);
         });

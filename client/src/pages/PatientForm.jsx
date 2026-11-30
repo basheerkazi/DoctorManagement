@@ -14,7 +14,7 @@ export default function PatientForm() {
   const [p, setP] = useState(empty)
   const [err, setErr] = useState('')
   // Family (only on new patient): mode none | head | member
-  const [famMode, setFamMode] = useState('none')
+  const [famMode, setFamMode] = useState('head')
   const [linkTo, setLinkTo] = useState(null)
   const [relation, setRelation] = useState('')
   const [members, setMembers] = useState([])
@@ -74,7 +74,7 @@ export default function PatientForm() {
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Family</h2>
           <div className="row" style={{ alignItems: 'center' }}>
-            {[['none', 'Not linked to a family'], ['head', 'This patient is the family head'], ['member', 'Member of an existing family']].map(([v, l]) => (
+            {[['head', 'This patient is the family head'], ['member', 'Member of an existing family'], ['none', 'Not linked to a family']].map(([v, l]) => (
               <label key={v} className="shrink" style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, color: 'var(--text)', margin: 0 }}>
                 <input type="radio" name="fam" style={{ width: 'auto' }} checked={famMode === v} onChange={() => setFamMode(v)} /> {l}
               </label>
