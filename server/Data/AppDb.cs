@@ -12,6 +12,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
     public DbSet<Medicine> Medicines => Set<Medicine>();
+    public DbSet<PatientVaccination> PatientVaccinations => Set<PatientVaccination>();
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<BillItem> BillItems => Set<BillItem>();
 
