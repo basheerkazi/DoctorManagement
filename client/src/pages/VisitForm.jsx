@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ageText, fmtDate } from '../api'
 
@@ -8,16 +8,36 @@ const empty = { complaints: '', examination: '', bloodPressure: '', pulse: '', t
 function MedicineInput({ value, onChange, onPick }) {
   const [list, setList] = useState([])
   const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1) // highlighted suggestion, -1 = none
+  const listRef = useRef(null)
   useEffect(() => {
+    setActive(-1)
     if (!open || value.trim().length < 1) { setList([]); return }
-    const t = setTimeout(() => api.get('/medicines?q=' + encodeURIComponent(value)).then(setList).catch(() => {}), 200)
-    return () => clearTimeout(t)
+    let stale = false
+    const t = setTimeout(() => api.get('/medicines?q=' + encodeURIComponent(value)).then(r => { if (!stale) { setList(r); setActive(-1) } }).catch(() => {}), 200)
+    return () => { stale = true; clearTimeout(t) }
   }, [value, open])
+  useEffect(() => { listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' }) }, [active])
+  const showing = open && list.length > 0
+  const choose = (m) => { onPick(m); setOpen(false) }
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!showing) { if (value.trim()) { e.preventDefault(); setOpen(true) } return }
+      e.preventDefault()
+      const step = e.key === 'ArrowDown' ? 1 : -1
+      setActive(a => a < 0 ? (step > 0 ? 0 : list.length - 1) : (a + step + list.length) % list.length)
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && showing && list[active]) {
+      if (e.key === 'Enter') e.preventDefault() // Tab still moves on to Dosage
+      choose(list[active])
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault(); setOpen(false)
+    }
+  }
   return (
     <div className="suggest">
-      <input value={value} onChange={e => { onChange(e.target.value); setOpen(true) }} onBlur={() => setTimeout(() => setOpen(false), 150)} placeholder="Medicine" />
-      {open && list.length > 0 && (
-        <ul>{list.map(m => <li key={m.id} onMouseDown={() => { onPick(m); setOpen(false) }}>{m.name} <span className="muted">{m.form} {m.strength}</span></li>)}</ul>
+      <input value={value} onChange={e => { onChange(e.target.value); setOpen(true) }} onKeyDown={onKeyDown} onBlur={() => setTimeout(() => setOpen(false), 150)} placeholder="Medicine" autoComplete="off" />
+      {showing && (
+        <ul ref={listRef}>{list.map((m, i) => <li key={m.id} className={i === active ? 'active' : undefined} onMouseEnter={() => setActive(i)} onMouseDown={() => choose(m)}>{m.name} <span className="muted">{m.form} {m.strength}</span></li>)}</ul>
       )}
     </div>
   )

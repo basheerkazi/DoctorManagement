@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ageText, fmtDate, fmtDateTime, money, RELATIONS } from '../api'
 import PatientPicker from './PatientPicker'
+import VaccinationPanel from './VaccinationPanel'
 
 export default function PatientDetail() {
   const { id } = useParams()
   const nav = useNavigate()
+  const [sp, setSp] = useSearchParams()
   const [h, setH] = useState(null)
   const [err, setErr] = useState('')
   const [linking, setLinking] = useState(false)
@@ -20,15 +22,10 @@ export default function PatientDetail() {
     if (!confirm('Delete this patient?')) return
     try { await api.del('/patients/' + id); nav('/patients') } catch (ex) { setErr(ex.message) }
   }
-  return (
-    <>
-      <div className="toolbar">
-        <h1>{p.fullName} <span className="muted" style={{ fontSize: 14 }}>{p.patientCode}</span></h1>
-        <Link className="btn" to={'/visits/new?patientId=' + p.id}>+ New visit</Link>
-        <Link className="btn secondary" to={'/bills/new?patientId=' + p.id}>+ New bill</Link>
-        <Link className="btn secondary" to={`/patients/${p.id}/edit`}>Edit</Link>
-        {h.visits.length === 0 && h.bills.length === 0 && <button className="danger" onClick={remove}>Delete</button>}
-      </div>
+
+  // To add a feature later, add one entry here: its tab label and what it shows.
+  const tabs = [
+    { key: 'patient', label: 'Patient', render: () => <>
       <div className="card kv">
         <div>Age / Sex</div><div>{ageText(p)} {p.gender && '/ ' + p.gender}</div>
         <div>Phone</div><div>{p.phone}</div>
@@ -53,7 +50,7 @@ export default function PatientDetail() {
           <table>
             <thead><tr><th>ID</th><th>Name</th><th>Relation to head</th><th>Age / Sex</th><th>Phone</th></tr></thead>
             <tbody>{h.family.map(m => (
-              <tr key={m.id} style={m.id === p.id ? { background: '#eef7f6' } : {}}>
+              <tr key={m.id} style={m.id === p.id ? { background: 'var(--primary-soft)' } : {}}>
                 <td>{m.patientCode}</td>
                 <td>{m.id === p.id ? <strong>{m.fullName}</strong> : <Link to={'/patients/' + m.id}>{m.fullName}</Link>} {m.isFamilyHead && <span className="badge Completed">Head</span>}</td>
                 <td>{m.isFamilyHead ? 'Self'
@@ -65,8 +62,10 @@ export default function PatientDetail() {
           </table>
         )}
       </div>
+    </> },
 
-      <h2>Visit history ({h.visits.length})</h2>
+    { key: 'history', label: 'History', count: h.visits.length, render: () => <>
+      <h2 style={{ marginTop: 0 }}>Visit history ({h.visits.length})</h2>
       {h.visits.length === 0 && <p className="muted">No visits yet.</p>}
       {h.visits.map(v => (
         <div className="card" key={v.id}>
@@ -87,6 +86,7 @@ export default function PatientDetail() {
       ))}
 
       <h2>Bills ({h.bills.length})</h2>
+      {h.bills.length === 0 && <p className="muted">No bills yet.</p>}
       {h.bills.length > 0 && (
         <table><thead><tr><th>Bill no</th><th>Date</th><th className="num">Total</th><th className="num">Paid</th><th></th></tr></thead>
           <tbody>{h.bills.map(b => (
@@ -94,6 +94,41 @@ export default function PatientDetail() {
               <td><Link to={'/print/receipt/' + b.id}>Receipt</Link></td></tr>))}
           </tbody></table>
       )}
+    </> },
+
+    { key: 'vaccinations', label: 'Vaccinations', count: h.vaccinationCount, render: () => <VaccinationPanel patientId={p.id} onChange={load} /> },
+  ]
+  const active = tabs.find(t => t.key === sp.get('tab')) || tabs[0]
+  const pick = (key) => setSp(key === tabs[0].key ? {} : { tab: key }, { replace: true })
+  const onTabKey = (e) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = tabs[(tabs.indexOf(active) + step + tabs.length) % tabs.length]
+    pick(next.key)
+    document.getElementById('tab-' + next.key)?.focus()
+  }
+
+  return (
+    <>
+      <div className="toolbar">
+        <h1>{p.fullName} <span className="muted" style={{ fontSize: 14 }}>{p.patientCode}</span></h1>
+        <Link className="btn" to={'/visits/new?patientId=' + p.id}>+ New visit</Link>
+        <Link className="btn secondary" to={'/bills/new?patientId=' + p.id}>+ New bill</Link>
+        <Link className="btn secondary" to={`/patients/${p.id}/edit`}>Edit</Link>
+        {h.visits.length === 0 && h.bills.length === 0 && !h.vaccinationCount && <button className="danger" onClick={remove}>Delete</button>}
+      </div>
+      {p.allergies && <div className="error">Allergies: {p.allergies}</div>}
+
+      <div className="tabs" role="tablist" onKeyDown={onTabKey}>
+        {tabs.map(t => (
+          <button key={t.key} id={'tab-' + t.key} type="button" role="tab" aria-selected={t === active} aria-controls="tab-panel"
+            tabIndex={t === active ? 0 : -1} className={t === active ? 'active' : ''} onClick={() => pick(t.key)}>
+            {t.label}{t.count > 0 && <span className="tab-count">{t.count}</span>}
+          </button>
+        ))}
+      </div>
+      <div id="tab-panel" role="tabpanel" aria-labelledby={'tab-' + active.key}>{active.render()}</div>
     </>
   )
 }

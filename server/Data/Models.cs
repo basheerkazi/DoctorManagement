@@ -110,6 +110,26 @@ public class Medicine
     public bool IsActive { get; set; } = true;
 }
 
+// A vaccine given to a patient, with the details of the vaccine used (entered when it is given).
+public class PatientVaccination
+{
+    public int Id { get; set; }
+    public int PatientId { get; set; }
+    public Patient? Patient { get; set; }
+    public string VaccineName { get; set; } = "";
+    public string Brand { get; set; } = "";
+    public string Manufacturer { get; set; } = "";
+    public string BatchNo { get; set; } = "";
+    public DateOnly? ManufactureDate { get; set; }
+    public DateOnly? ExpiryDate { get; set; }
+    public string DoseLabel { get; set; } = "";   // Dose 1, Dose 2, Booster, ...
+    public DateOnly DateGiven { get; set; }
+    public string Site { get; set; } = "";        // Left arm, Right thigh, ...
+    public DateOnly? NextDueDate { get; set; }
+    public string Notes { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public class Bill
 {
     public int Id { get; set; }

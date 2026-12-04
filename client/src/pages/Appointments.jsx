@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, todayStr } from '../api'
+import { api, fmtTime, todayStr } from '../api'
 import PatientPicker from './PatientPicker'
+import TimeInput from './TimeInput'
 
 export default function Appointments() {
   const [date, setDate] = useState(todayStr())
@@ -41,7 +42,7 @@ export default function Appointments() {
               ? <div style={{ padding: '8px 0' }}><strong>{patient.fullName}</strong> <span className="muted">{patient.patientCode}</span> <button type="button" className="link" onClick={() => setPatient(null)}>change</button></div>
               : <PatientPicker onPick={setPatient} />}
           </div>
-          <div><label>Time (optional)</label><input type="time" value={time} onChange={e => setTime(e.target.value)} /></div>
+          <div className="shrink"><label>Time (optional)</label><TimeInput value={time} onChange={setTime} /></div>
           <div style={{ flex: 2 }}><label>Reason</label><input value={reason} onChange={e => setReason(e.target.value)} /></div>
           <div className="shrink"><button>Add</button></div>
         </div>
@@ -53,7 +54,7 @@ export default function Appointments() {
           {list.map(a => (
             <tr key={a.id}>
               <td>#{a.tokenNo}</td>
-              <td>{a.time?.slice(0, 5)}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{fmtTime(a.time)}</td>
               <td><Link to={'/patients/' + a.patientId}>{a.patient?.fullName}</Link> <span className="muted">{a.patient?.phone}</span></td>
               <td>{a.reason}</td>
               <td><span className={'badge ' + a.status}>{a.status}</span></td>

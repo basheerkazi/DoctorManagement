@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, ageText, fmtDate, todayStr } from '../api'
 import PatientPicker from './PatientPicker'
 import { VisitEditor } from './VisitForm'
+import VaccinationPanel from './VaccinationPanel'
 
 // OPD screen: today's queue on the left, patient summary and consultation on the right.
 export default function Opd() {
@@ -12,6 +13,7 @@ export default function Opd() {
   const [selectedId, setSelectedId] = useState(Number(sp.get('appt')) || null)
   const [history, setHistory] = useState(null)
   const [saved, setSaved] = useState(null) // visit just saved
+  const [vaxClosed, setVaxClosed] = useState(null) // token closed by giving a vaccine
   const [err, setErr] = useState('')
 
   const loadQueue = () => api.get('/appointments?date=' + todayStr()).then(setQueue).catch(e => setErr(e.message))
@@ -23,7 +25,7 @@ export default function Opd() {
     if (selected) api.get(`/patients/${selected.patientId}/history`).then(setHistory).catch(e => setErr(e.message))
   }, [selected?.patientId, selectedId]) // eslint-disable-line
 
-  const select = (a) => { setSaved(null); setSelectedId(a.id); setSp(a ? { appt: a.id } : {}) }
+  const select = (a) => { setSaved(null); setVaxClosed(null); setSelectedId(a.id); setSp(a ? { appt: a.id } : {}) }
   const waiting = queue.filter(a => a.status === 'Scheduled')
   const shown = showAll ? queue : waiting
 
@@ -39,10 +41,23 @@ export default function Opd() {
     if (andPrint) window.open('/print/prescription/' + visit.id, '_blank')
     await loadQueue()
   }
+  // Recording a vaccine finishes a waiting token, so vaccine-only patients leave the queue.
+  // The doctor can still write a consultation for the same token afterwards.
+  const onVaccineGiven = async () => {
+    if (!selected || selected.status !== 'Scheduled' || saved) return
+    setErr('')
+    try {
+      await api.put('/appointments/' + selected.id, { patientId: selected.patientId, date: selected.date, time: selected.time, reason: selected.reason, status: 'Completed' })
+      setVaxClosed(selected.id)
+      await loadQueue()
+    } catch (ex) { setErr('Vaccination saved, but the token could not be closed: ' + ex.message) }
+  }
   const nextPatient = () => {
     const next = queue.find(a => a.status === 'Scheduled' && a.id !== selectedId)
-    if (next) select(next); else { setSaved(null); setSelectedId(null); setSp({}) }
+    if (next) select(next); else { setSaved(null); setVaxClosed(null); setSelectedId(null); setSp({}) }
   }
+  // The consultation form stays open after a vaccine closes the token, so nothing typed in it is lost
+  const writing = selected && (selected.status === 'Scheduled' || vaxClosed === selected.id)
 
   const p = history?.patient
   return (
@@ -98,6 +113,18 @@ export default function Opd() {
           </div>
         )}
 
+        {selected && p && <VaccinationPanel patientId={p.id} onGiven={onVaccineGiven} />}
+
+        {selected && p && !saved && vaxClosed === selected.id && (
+          <div className="card">
+            <div className="ok">Vaccination recorded. Token #{selected.tokenNo} is marked completed and removed from the waiting queue.</div>
+            <div className="toolbar" style={{ marginBottom: 0 }}>
+              <button onClick={nextPatient}>Next patient →</button>
+              <span className="muted">Need a consultation too? Fill in the form below and save it.</span>
+            </div>
+          </div>
+        )}
+
         {selected && p && saved && (
           <div className="card">
             <div className="ok">Consultation saved for {p.fullName}.</div>
@@ -110,10 +137,10 @@ export default function Opd() {
           </div>
         )}
 
-        {selected && p && !saved && selected.status === 'Scheduled' && (
+        {selected && p && !saved && writing && (
           <VisitEditor key={selected.id} patientId={p.id} appointmentId={selected.id} hideHeader onSaved={onSaved} />
         )}
-        {selected && p && !saved && selected.status !== 'Scheduled' && (
+        {selected && p && !saved && !writing && (
           <div className="card">
             <p style={{ marginTop: 0 }}>This token is marked <span className={'badge ' + selected.status}>{selected.status}</span>.</p>
             {history.visits[0] && fmtDate(history.visits[0].visitDate) === fmtDate(new Date().toISOString()) && <>

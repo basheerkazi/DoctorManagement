@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { auth } from './api'
+import { api, auth } from './api'
+import Icon from './pages/Icons'
+import ThemeToggle from './pages/ThemeToggle'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Patients from './pages/Patients'
@@ -12,25 +15,59 @@ import Bills from './pages/Bills'
 import BillForm from './pages/BillForm'
 import ReceiptPrint from './pages/ReceiptPrint'
 import Medicines from './pages/Medicines'
+import VaccinationPrint from './pages/VaccinationPrint'
 import Reports from './pages/Reports'
 import Opd from './pages/Opd'
 import Settings from './pages/Settings'
 
+const NAV = [
+  ['Clinic', [['/', 'Dashboard', 'dashboard'], ['/opd', 'OPD', 'stethoscope'], ['/appointments', 'Appointments', 'calendar'], ['/patients', 'Patients', 'users']]],
+  ['Accounts', [['/bills', 'Bills', 'receipt'], ['/reports', 'Reports', 'chart']]],
+  ['Setup', [['/medicines', 'Medicines', 'pill'], ['/settings', 'Settings', 'settings']]],
+]
+
 function Layout({ children }) {
   const nav = useNavigate()
   const loc = useLocation()
-  const links = [
-    ['/', 'Dashboard'], ['/opd', 'OPD'], ['/appointments', 'Appointments'], ['/patients', 'Patients'],
-    ['/bills', 'Bills'], ['/medicines', 'Medicines'], ['/reports', 'Reports'], ['/settings', 'Settings'],
-  ]
+  const [clinic, setClinic] = useState(null)
+  useEffect(() => { api.get('/settings').then(setClinic).catch(() => {}) }, [])
+  const user = auth.user
+  const name = user?.fullName || user?.username || ''
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'U'
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
   return (
     <div className="shell">
       <aside className="sidebar no-print">
-        <div className="brand">ClinicDesk</div>
-        {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
-        <button className="link logout" onClick={() => { auth.clear(); nav('/login') }}>Log out</button>
+        <div className="brand">
+          <span className="brand-logo"><Icon name="cross" size={18} /></span>
+          <span><strong>{clinic?.clinicName || 'ClinicDesk'}</strong><small>Clinic management</small></span>
+        </div>
+        <nav>
+          {NAV.map(([group, links]) => (
+            <div key={group} className="nav-group">
+              <div className="nav-title">{group}</div>
+              {links.map(([to, label, icon]) => (
+                <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} />{label}</NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <button className="logout" onClick={() => { auth.clear(); nav('/login') }}><Icon name="logout" />Log out</button>
       </aside>
-      <main className="content" style={loc.pathname === '/opd' ? { maxWidth: 'none' } : {}}>{children}</main>
+      <div className="main-col">
+        <header className="topbar no-print">
+          <div className="topbar-date"><Icon name="calendar" size={16} />{today}</div>
+          <div className="topbar-user">
+            <ThemeToggle />
+            <div className="who">
+              <strong>{clinic?.doctorName || name}</strong>
+              <small>{clinic?.qualification || user?.role}</small>
+            </div>
+            <span className="avatar">{initials}</span>
+          </div>
+        </header>
+        <main className="content" style={loc.pathname === '/opd' ? { maxWidth: 'none' } : {}}>{children}</main>
+      </div>
     </div>
   )
 }
@@ -46,7 +83,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/print/prescription/:id" element={<RequireAuth><PrescriptionPrint /></RequireAuth>} />
-      <Route path="/print/receipt/:id" element={<RequireAuth><ReceiptPrint /></RequireAuth>} />
+      <Route path="/print/vaccination/:id" element={<RequireAuth><VaccinationPrint /></RequireAuth>} />
+      <Route path="/print/receipt/:id"element={<RequireAuth><ReceiptPrint /></RequireAuth>} />
       <Route path="*" element={
         <RequireAuth>
           <Layout>
