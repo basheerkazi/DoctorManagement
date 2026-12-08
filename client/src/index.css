@@ -203,3 +203,23 @@ td.num, th.num { text-align: right; }
 .time-input select { width: auto; flex: 0 0 auto; min-width: 64px; padding-left: 8px; padding-right: 4px; }
 .time-input span { color: var(--muted); font-weight: 600; }
 .time-input .link { color: var(--muted); padding: 0 4px; }
+.opd-remove, .opd-remove:hover { background: none; color: var(--muted); border: 0; padding: 2px 6px; border-radius: 6px; font-size: 13px; opacity: 0; }
+.opd-item:hover .opd-remove, .opd-item.active .opd-remove, .opd-remove:focus-visible { opacity: 1; }
+.opd-remove:hover { color: var(--danger); background: var(--err-bg); }
+
+/* Table with action buttons: scrolls sideways inside its card instead of overflowing the page */
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow-x: auto; }
+.table-wrap table { min-width: 640px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+/* Confirmation pop-up (ConfirmDialog.jsx) */
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(9, 20, 36, .5); display: grid; place-items: center; padding: 16px; animation: modal-fade .12s ease-out; }
+.modal { width: 100%; max-width: 420px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, .3); padding: 22px; animation: modal-pop .14s ease-out; }
+.modal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.modal-head h2 { margin: 0; font-size: 17px; }
+.modal-icon { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--err-bg); color: var(--danger); }
+.modal-body { color: var(--muted); line-height: 1.5; }
+.modal-body strong { color: var(--text); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes modal-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
