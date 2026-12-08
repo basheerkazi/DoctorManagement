@@ -3,3 +3,4 @@ bin/
 obj/
 server/wwwroot/
 jwt.key
+release/

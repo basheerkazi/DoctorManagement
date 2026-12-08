@@ -56,6 +56,7 @@ secured.MapPatients();
 secured.MapAppointments();
 secured.MapVisits();
 secured.MapMedicines();
+secured.MapVaccinations();
 secured.MapBills();
 secured.MapReports();
 

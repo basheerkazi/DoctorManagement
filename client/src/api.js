@@ -35,15 +35,22 @@ export const todayStr = () => {
 }
 export const fmtDate = (s) => s ? new Date(s.length === 10 ? s + 'T00:00:00' : s).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''
 export const fmtDateTime = (s) => s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
-export const money = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// "14:30" or "14:30:00" -> "2:30 PM"
+export const fmtTime = (t) => {
+  if (!t) return ''
+  const [h, m] = t.split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+export const money =(n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const ageFromDob = (dob) => {
+  const b = new Date(dob + 'T00:00:00'), n = new Date()
+  let a = n.getFullYear() - b.getFullYear()
+  if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--
+  return a
+}
 export const ageText = (p) => {
   if (!p) return ''
-  if (p.dateOfBirth) {
-    const b = new Date(p.dateOfBirth), n = new Date()
-    let a = n.getFullYear() - b.getFullYear()
-    if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--
-    return a + ' yrs'
-  }
+  if (p.dateOfBirth) return ageFromDob(p.dateOfBirth) + ' yrs'
   return p.ageYears != null ? p.ageYears + ' yrs' : ''
 }
 

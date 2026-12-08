@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, RELATIONS } from '../api'
+import { api, ageFromDob, RELATIONS } from '../api'
 import PatientPicker from './PatientPicker'
+import DobInput from './DobInput'
 
 const empty = { fullName: '', gender: '', dateOfBirth: '', ageYears: '', phone: '', address: '', bloodGroup: '', allergies: '', chronicConditions: '', notes: '' }
 
@@ -27,9 +28,11 @@ export default function PatientForm() {
   }, [id]) // eslint-disable-line
   const setMember = (i, patch) => setMembers(members.map((m, n) => n === i ? { ...m, ...patch } : m))
   useEffect(() => {
-    if (id) api.get('/patients/' + id).then(x => setP({ ...empty, ...x, dateOfBirth: x.dateOfBirth || '', ageYears: x.ageYears ?? '' })).catch(e => setErr(e.message))
+    if (id) api.get('/patients/' + id).then(x => setP({ ...empty, ...x, dateOfBirth: x.dateOfBirth || '', ageYears: x.dateOfBirth ? ageFromDob(x.dateOfBirth) : x.ageYears ?? '' })).catch(e => setErr(e.message))
   }, [id])
   const set = (k) => (e) => setP({ ...p, [k]: e.target.value })
+  // Age follows date of birth; clearing the date of birth clears the calculated age
+  const setDob = (dob) => setP(prev => ({ ...prev, dateOfBirth: dob, ageYears: dob ? ageFromDob(dob) : prev.dateOfBirth ? '' : prev.ageYears }))
   const save = async (e) => {
     e.preventDefault(); setErr('')
     const body = { ...p, dateOfBirth: p.dateOfBirth || null, ageYears: p.ageYears === '' ? null : Number(p.ageYears) }
@@ -58,8 +61,8 @@ export default function PatientForm() {
           <div><label>Phone</label><input value={p.phone} onChange={set('phone')} /></div>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
-          <div><label>Date of birth</label><input type="date" value={p.dateOfBirth} onChange={set('dateOfBirth')} /></div>
-          <div><label>or Age (years)</label><input type="number" min="0" max="130" value={p.ageYears} onChange={set('ageYears')} /></div>
+          <div style={{ minWidth: 260 }}><label>Date of birth</label><DobInput key={id || 'new'} value={p.dateOfBirth} onChange={setDob} /></div>
+          <div><label>{p.dateOfBirth ? 'Age (years)' : 'or Age (years)'}</label><input type="number" min="0" max="130" readOnly={Boolean(p.dateOfBirth)} title={p.dateOfBirth ? 'Calculated from date of birth' : undefined} value={p.ageYears} onChange={set('ageYears')} /></div>
           <div><label>Blood group</label>
             <select value={p.bloodGroup} onChange={set('bloodGroup')}><option value=""></option>{['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(b => <option key={b}>{b}</option>)}</select></div>
         </div>

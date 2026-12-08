@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, ageText, fmtDate, todayStr } from '../api'
 import PatientPicker from './PatientPicker'
 import { VisitEditor } from './VisitForm'
+import VaccinationPanel from './VaccinationPanel'
+import useConfirm from './ConfirmDialog'
 
 // OPD screen: today's queue on the left, patient summary and consultation on the right.
 export default function Opd() {
@@ -12,7 +14,9 @@ export default function Opd() {
   const [selectedId, setSelectedId] = useState(Number(sp.get('appt')) || null)
   const [history, setHistory] = useState(null)
   const [saved, setSaved] = useState(null) // visit just saved
+  const [vaxClosed, setVaxClosed] = useState(null) // token closed by giving a vaccine
   const [err, setErr] = useState('')
+  const [ask, dialog] = useConfirm()
 
   const loadQueue = () => api.get('/appointments?date=' + todayStr()).then(setQueue).catch(e => setErr(e.message))
   useEffect(() => { loadQueue(); const t = setInterval(loadQueue, 30000); return () => clearInterval(t) }, [])
@@ -23,7 +27,7 @@ export default function Opd() {
     if (selected) api.get(`/patients/${selected.patientId}/history`).then(setHistory).catch(e => setErr(e.message))
   }, [selected?.patientId, selectedId]) // eslint-disable-line
 
-  const select = (a) => { setSaved(null); setSelectedId(a.id); setSp(a ? { appt: a.id } : {}) }
+  const select = (a) => { setSaved(null); setVaxClosed(null); setSelectedId(a.id); setSp(a ? { appt: a.id } : {}) }
   const waiting = queue.filter(a => a.status === 'Scheduled')
   const shown = showAll ? queue : waiting
 
@@ -39,10 +43,39 @@ export default function Opd() {
     if (andPrint) window.open('/print/prescription/' + visit.id, '_blank')
     await loadQueue()
   }
+  // Recording a vaccine finishes a waiting token, so vaccine-only patients leave the queue.
+  // The doctor can still write a consultation for the same token afterwards.
+  const onVaccineGiven = async () => {
+    if (!selected || selected.status !== 'Scheduled' || saved) return
+    setErr('')
+    try {
+      await api.put('/appointments/' + selected.id, { patientId: selected.patientId, date: selected.date, time: selected.time, reason: selected.reason, status: 'Completed' })
+      setVaxClosed(selected.id)
+      await loadQueue()
+    } catch (ex) { setErr('Vaccination saved, but the token could not be closed: ' + ex.message) }
+  }
+  // Take a patient added by mistake off today's queue (deletes the waiting token)
+  const removeToken = async (a, e) => {
+    e?.stopPropagation()
+    const ok = await ask({
+      title: 'Remove from OPD queue?',
+      message: <>Token <strong>#{a.tokenNo}</strong> for <strong>{a.patient?.fullName}</strong> will be removed from today's queue. Use this when the patient was added by mistake. Their patient record is not affected.</>,
+      confirmText: 'Remove',
+    })
+    if (!ok) return
+    setErr('')
+    try {
+      await api.del('/appointments/' + a.id)
+      if (a.id === selectedId) { setSaved(null); setVaxClosed(null); setSelectedId(null); setSp({}) }
+      await loadQueue()
+    } catch (ex) { setErr(ex.message) }
+  }
   const nextPatient = () => {
     const next = queue.find(a => a.status === 'Scheduled' && a.id !== selectedId)
-    if (next) select(next); else { setSaved(null); setSelectedId(null); setSp({}) }
+    if (next) select(next); else { setSaved(null); setVaxClosed(null); setSelectedId(null); setSp({}) }
   }
+  // The consultation form stays open after a vaccine closes the token, so nothing typed in it is lost
+  const writing = selected && (selected.status === 'Scheduled' || vaxClosed === selected.id)
 
   const p = history?.patient
   return (
@@ -68,6 +101,10 @@ export default function Opd() {
               <div className="muted" style={{ fontSize: 12 }}>{a.patient?.patientCode} {a.reason && '· ' + a.reason}</div>
             </div>
             {a.status !== 'Scheduled' && <span className={'badge ' + a.status}>{a.status}</span>}
+            {a.status === 'Scheduled' && (
+              <button type="button" className="opd-remove" onClick={e => removeToken(a, e)}
+                title="Remove from queue" aria-label={`Remove ${a.patient?.fullName} from queue`}>✕</button>
+            )}
           </div>
         ))}
       </div>
@@ -80,6 +117,9 @@ export default function Opd() {
             <div className="toolbar" style={{ marginBottom: 4 }}>
               <h1 style={{ fontSize: 20 }}>#{selected.tokenNo} · {p.fullName} <span className="muted" style={{ fontSize: 14 }}>{p.patientCode} · {ageText(p)} {p.gender} {p.bloodGroup && '· ' + p.bloodGroup}</span></h1>
               <Link className="btn small secondary" to={'/patients/' + p.id} target="_blank">Full history</Link>
+              {selected.status === 'Scheduled' && !saved && (
+                <button type="button" className="small secondary" onClick={() => removeToken(selected)}>Remove from queue</button>
+              )}
             </div>
             {p.allergies && <div className="error" style={{ margin: '6px 0' }}>Allergies: {p.allergies}</div>}
             {p.chronicConditions && <div><span className="muted">Chronic:</span> {p.chronicConditions}</div>}
@@ -98,6 +138,18 @@ export default function Opd() {
           </div>
         )}
 
+        {selected && p && <VaccinationPanel patientId={p.id} onGiven={onVaccineGiven} />}
+
+        {selected && p && !saved && vaxClosed === selected.id && (
+          <div className="card">
+            <div className="ok">Vaccination recorded. Token #{selected.tokenNo} is marked completed and removed from the waiting queue.</div>
+            <div className="toolbar" style={{ marginBottom: 0 }}>
+              <button onClick={nextPatient}>Next patient →</button>
+              <span className="muted">Need a consultation too? Fill in the form below and save it.</span>
+            </div>
+          </div>
+        )}
+
         {selected && p && saved && (
           <div className="card">
             <div className="ok">Consultation saved for {p.fullName}.</div>
@@ -110,10 +162,10 @@ export default function Opd() {
           </div>
         )}
 
-        {selected && p && !saved && selected.status === 'Scheduled' && (
+        {selected && p && !saved && writing && (
           <VisitEditor key={selected.id} patientId={p.id} appointmentId={selected.id} hideHeader onSaved={onSaved} />
         )}
-        {selected && p && !saved && selected.status !== 'Scheduled' && (
+        {selected && p && !saved && !writing && (
           <div className="card">
             <p style={{ marginTop: 0 }}>This token is marked <span className={'badge ' + selected.status}>{selected.status}</span>.</p>
             {history.visits[0] && fmtDate(history.visits[0].visitDate) === fmtDate(new Date().toISOString()) && <>
@@ -123,6 +175,7 @@ export default function Opd() {
           </div>
         )}
       </div>
+      {dialog}
     </div>
   )
 }

@@ -32,7 +32,8 @@ public static class PatientEndpoints
             var appts = await db.Appointments.Where(a => a.PatientId == id).OrderByDescending(a => a.Date).Take(20).ToListAsync();
             var family = p.FamilyId is null ? new List<Patient>() : await db.Patients
                 .Where(x => x.FamilyId == p.FamilyId).OrderByDescending(x => x.IsFamilyHead).ThenBy(x => x.Id).ToListAsync();
-            return Results.Ok(new { patient = p, visits, bills, appointments = appts, family });
+            var vaccinationCount = await db.PatientVaccinations.CountAsync(x => x.PatientId == id);
+            return Results.Ok(new { patient = p, visits, bills, appointments = appts, family, vaccinationCount });
         });
 
         g.MapPost("/patients", async (Patient p, AppDb db) =>
@@ -64,8 +65,9 @@ public static class PatientEndpoints
 
         g.MapDelete("/patients/{id:int}", async (int id, AppDb db) =>
         {
-            if (await db.Visits.AnyAsync(v => v.PatientId == id) || await db.Bills.AnyAsync(b => b.PatientId == id))
-                return Results.BadRequest(new { error = "Patient has visits or bills and cannot be deleted" });
+            if (await db.Visits.AnyAsync(v => v.PatientId == id) || await db.Bills.AnyAsync(b => b.PatientId == id)
+                || await db.PatientVaccinations.AnyAsync(v => v.PatientId == id))
+                return Results.BadRequest(new { error = "Patient has visits, bills or vaccinations and cannot be deleted" });
             await db.Appointments.Where(a => a.PatientId == id).ExecuteDeleteAsync();
             await db.Patients.Where(p => p.Id == id).ExecuteDeleteAsync();
             return Results.NoContent();

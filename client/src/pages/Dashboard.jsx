@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, money, todayStr } from '../api'
+import { api, auth, money, todayStr } from '../api'
+import Icon from './Icons'
+
+const greeting = () => {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
 
 export default function Dashboard() {
   const [d, setD] = useState(null)
@@ -13,21 +19,30 @@ export default function Dashboard() {
   if (err) return <div className="error">{err}</div>
   if (!d) return <p>Loading...</p>
   const waiting = appts.filter(a => a.status === 'Scheduled')
+  const name = auth.user?.fullName || ''
   return (
     <>
       <div className="toolbar">
-        <h1>Today</h1>
-        <Link className="btn" to="/patients/new">+ New patient</Link>
-        <Link className="btn secondary" to="/appointments">+ Appointment</Link>
-        <Link className="btn" to="/opd">Start OPD</Link>
+        <h1>{greeting()}{name && `, ${name}`}</h1>
+        <Link className="btn secondary" to="/patients/new"><Icon name="plus" size={16} />New patient</Link>
+        <Link className="btn secondary" to="/appointments"><Icon name="calendar" size={16} />Appointment</Link>
+        <Link className="btn" to="/opd"><Icon name="stethoscope" size={16} />Start OPD</Link>
       </div>
+      <p className="page-sub">Here is what is happening at the clinic today.</p>
       <div className="stats">
-        <div className="stat"><div className="l">Appointments today</div><div className="v">{d.appointmentsToday}</div></div>
-        <div className="stat"><div className="l">Waiting</div><div className="v">{d.waitingToday}</div></div>
-        <div className="stat"><div className="l">Visits today</div><div className="v">{d.visitsToday}</div></div>
-        <div className="stat"><div className="l">Collection today</div><div className="v">{money(d.collectionToday)}</div></div>
-        <div className="stat"><div className="l">Collection this month</div><div className="v">{money(d.collectionMonth)}</div></div>
-        <div className="stat"><div className="l">Total patients</div><div className="v">{d.totalPatients}</div></div>
+        {[
+          ['Appointments today', d.appointmentsToday, 'calendar', ''],
+          ['Waiting', d.waitingToday, 'clock', 'amber'],
+          ['Visits today', d.visitsToday, 'stethoscope', 'teal'],
+          ['Collection today', money(d.collectionToday), 'wallet', 'green'],
+          ['Collection this month', money(d.collectionMonth), 'chart', 'violet'],
+          ['Total patients', d.totalPatients, 'users', ''],
+        ].map(([l, v, icon, tone]) => (
+          <div className="stat" key={l}>
+            <span className={'ic ' + tone}><Icon name={icon} size={20} /></span>
+            <div><div className="l">{l}</div><div className="v">{v}</div></div>
+          </div>
+        ))}
       </div>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Waiting queue</h2>

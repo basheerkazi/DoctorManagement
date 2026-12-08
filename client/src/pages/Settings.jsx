@@ -26,7 +26,7 @@ export default function Settings() {
       {msg && <div className="ok">{msg}</div>}
       {err && <div className="error">{err}</div>}
       <form className="card" onSubmit={save}>
-        <h2 style={{ marginTop: 0 }}>Clinic details (shown on prescriptions and receipts)</h2>
+        <h2 style={{ marginTop: 0 }}>Clinic details (shown on receipts; prescriptions use your pre-printed pad)</h2>
         <div className="row">{field('clinicName', 'Clinic name')}{field('doctorName', 'Doctor name')}{field('qualification', 'Qualification')}</div>
         <div className="row" style={{ marginTop: 12 }}>{field('registrationNo', 'Registration no')}{field('phone', 'Phone')}{field('email', 'Email')}</div>
         <div className="row" style={{ marginTop: 12 }}>{field('address', 'Address')}{field('timings', 'Clinic timings')}</div>
