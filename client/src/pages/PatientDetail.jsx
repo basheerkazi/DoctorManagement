@@ -79,7 +79,7 @@ export default function PatientDetail() {
           {(v.bloodPressure || v.pulse || v.temperature || v.weight || v.spO2) && (
             <div className="muted">BP {v.bloodPressure || '-'} · Pulse {v.pulse || '-'} · Temp {v.temperature || '-'} · Wt {v.weight || '-'} · SpO2 {v.spO2 || '-'}</div>
           )}
-          {v.items.length > 0 && <div style={{ marginTop: 6 }}>{v.items.map(i => <div key={i.id}>• {i.medicineName} {i.dosage} {i.timing} {i.days ? `× ${i.days} days` : ''}</div>)}</div>}
+          {v.items.length > 0 && <div style={{ marginTop: 6 }}>{v.items.map(i => <div key={i.id} style={{ whiteSpace: 'pre-wrap' }}>• {i.medicineName} {(i.treatment || [i.dosage, i.timing, i.days ? i.days + ' days' : '', i.instructions].filter(Boolean).join(', '))}</div>)}</div>}
           {v.advice && <div style={{ marginTop: 6 }}><span className="muted">Advice:</span> {v.advice}</div>}
           {v.followUpDate && <div><span className="muted">Follow-up:</span> {fmtDate(v.followUpDate)}</div>}
         </div>

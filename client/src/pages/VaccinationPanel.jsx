@@ -1,80 +1,94 @@
 import { useEffect, useState } from 'react'
 import { api, fmtDate, todayStr } from '../api'
 import DatePicker from './DatePicker'
+import useConfirm from './ConfirmDialog'
 
 const DOSES = ['Dose 1', 'Dose 2', 'Dose 3', 'Booster', 'Single dose']
-const SITES = ['Left arm', 'Right arm', 'Left thigh', 'Right thigh', 'Oral', 'Other']
-const VACCINE_FIELDS = ['brand', 'manufacturer', 'batchNo', 'manufactureDate', 'expiryDate']
-const blank = () => ({
-  vaccineName: '', brand: '', manufacturer: '', batchNo: '', manufactureDate: '', expiryDate: '',
-  doseLabel: '', dateGiven: todayStr(), site: '', nextDueDate: '', notes: '',
-})
-const dayAfter = (date) => {
-  const d = new Date(date + 'T00:00:00'); d.setDate(d.getDate() + 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const VACCINE_FIELDS = ['brand', 'manufacturer', 'batchNo', 'expiryDate']
+let nextKey = 1
+const blankItem = () => ({ key: nextKey++, vaccineName: '', brand: '', manufacturer: '', batchNo: '', expiryDate: '', doseLabel: '' })
 
-// Badge for the next dose date: [text, badge class] or null
-const dueBadge = (date) => {
-  if (!date) return null
-  const days = Math.round((new Date(date) - new Date(todayStr())) / 86400000)
-  if (days < 0) return ['Overdue', 'Cancelled']
-  if (days <= 7) return [days === 0 ? 'Due today' : `Due in ${days} day${days === 1 ? '' : 's'}`, 'Scheduled']
-  return null
-}
-
-// A patient's vaccination history, with a form to give a vaccine. Used on the patient page and in OPD.
-// onChange runs after any add or delete; onGiven(record) only after a vaccine is recorded.
+// A patient's vaccination history, with a form to give one or more vaccines at a time.
+// Vaccines given on the same day are one visit: they are listed together and printed on one page.
+// Used on the patient page and in OPD. onChange runs after any add or delete; onGiven(records) after vaccines are recorded.
 export default function VaccinationPanel({ patientId, onChange, onGiven }) {
   const [list, setList] = useState(null)
   const [recent, setRecent] = useState([]) // vaccines entered before, to fill in the details again
   const [adding, setAdding] = useState(false)
-  const [f, setF] = useState(blank)
-  const [added, setAdded] = useState(null) // vaccination just recorded, to offer printing
+  const [dateGiven, setDateGiven] = useState(todayStr)
+  const [notes, setNotes] = useState('')
+  const [items, setItems] = useState(() => [blankItem()])
+  const [added, setAdded] = useState(null) // vaccines just recorded, to offer printing
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [ask, dialog] = useConfirm()
 
   const load = () => api.get(`/patients/${patientId}/vaccinations`).then(setList).catch(e => setErr(e.message))
   useEffect(() => { setList(null); setAdding(false); setAdded(null); setErr(''); load() }, [patientId]) // eslint-disable-line
 
   const openForm = () => {
-    setErr(''); setAdded(null); setF(blank()); setAdding(true)
+    setErr(''); setAdded(null); setDateGiven(todayStr()); setNotes(''); setItems([blankItem()]); setAdding(true)
     api.get('/vaccinations/recent').then(setRecent).catch(() => {})
   }
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  // Picking a vaccine name used before fills in its latest brand, batch and dates, if those are still empty
-  const setName = (e) => {
+  const patchItem = (key, patch) => setItems(prev => prev.map(it => it.key === key ? { ...it, ...patch } : it))
+  const field = (key, k) => (e) => patchItem(key, { [k]: e.target.value })
+  // Picking a vaccine name used before fills in its latest brand, batch and expiry, if those are still empty
+  const setName = (key) => (e) => {
     const name = e.target.value
     const prev = recent.find(r => r.vaccineName.toLowerCase() === name.trim().toLowerCase())
-    const empty = VACCINE_FIELDS.every(k => !f[k])
-    setF(prev && empty
-      ? { ...f, vaccineName: name, ...Object.fromEntries(VACCINE_FIELDS.map(k => [k, prev[k] || ''])) }
-      : { ...f, vaccineName: name })
+    setItems(all => all.map(it => {
+      if (it.key !== key) return it
+      const empty = VACCINE_FIELDS.every(k => !it[k])
+      return prev && empty
+        ? { ...it, vaccineName: name, ...Object.fromEntries(VACCINE_FIELDS.map(k => [k, prev[k] || ''])) }
+        : { ...it, vaccineName: name }
+    }))
   }
-  const setDate = (k) => (v) => setF(prev => {
-    const next = { ...prev, [k]: v }
-    if (next.nextDueDate && next.nextDueDate <= next.dateGiven) next.nextDueDate = '' // must stay after the date given
-    if (next.expiryDate && next.manufactureDate && next.expiryDate <= next.manufactureDate) next.expiryDate = ''
-    return next
-  })
+  const setExpiry = (key) => (v) => patchItem(key, { expiryDate: v })
+  const setGiven = (v) => {
+    setDateGiven(v)
+    // an expiry before the new date given is no longer possible
+    setItems(prev => prev.map(it => it.expiryDate && v && it.expiryDate < v ? { ...it, expiryDate: '' } : it))
+  }
+  const addRow = () => setItems(prev => [...prev, blankItem()])
+  const removeRow = (key) => setItems(prev => prev.filter(it => it.key !== key))
+
   const give = async (e) => {
     e.preventDefault(); setErr('')
-    const missing = [['manufactureDate', 'Date of manufacture'], ['expiryDate', 'Expiry date'], ['dateGiven', 'Date given']].find(([k]) => !f[k])
-    if (missing) { setErr(missing[1] + ' is required'); return }
+    if (!dateGiven) { setErr('Date given is required'); return }
+    for (const [i, it] of items.entries()) {
+      const missing = [['vaccineName', 'Name of vaccine'], ['batchNo', 'Batch no'], ['expiryDate', 'Expiry date']].find(([k]) => !it[k].trim())
+      if (missing) { setErr((items.length > 1 ? `Vaccine ${i + 1}: ` : '') + missing[1] + ' is required'); return }
+    }
     setBusy(true)
     try {
-      const r = await api.post(`/patients/${patientId}/vaccinations`, { ...f, nextDueDate: f.nextDueDate || null })
+      const r = await api.post(`/patients/${patientId}/vaccinations`, {
+        dateGiven, notes, items: items.map(({ key, ...rest }) => rest), // eslint-disable-line no-unused-vars
+      })
       setAdded(r); setAdding(false); load(); onChange?.(); onGiven?.(r)
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   const remove = async (x) => {
-    if (!confirm(`Delete this vaccination record (${x.vaccineName}, ${fmtDate(x.dateGiven)})? Use this only for a mistake.`)) return
+    const ok = await ask({
+      title: 'Delete vaccination record?',
+      message: <><strong>{x.vaccineName}</strong> (batch {x.batchNo}) given on {fmtDate(x.dateGiven)} will be deleted. Use this only for a mistake.</>,
+      confirmText: 'Delete',
+    })
+    if (!ok) return
     setErr('')
     try { await api.del('/vaccinations/' + x.id); load(); onChange?.() } catch (ex) { setErr(ex.message) }
   }
+
   const today = todayStr()
   const minYear = `${Number(today.slice(0, 4)) - 130}-01-01`
   const names = [...new Set(recent.map(r => r.vaccineName))]
+  // One group per day given; vaccines in the order they were added
+  const groups = []
+  for (const x of list || []) {
+    const g = groups.find(g => g.date === x.dateGiven)
+    if (g) g.items.push(x); else groups.push({ date: x.dateGiven, items: [x] })
+  }
+  groups.forEach(g => g.items.sort((a, b) => a.id - b.id))
 
   return (
     <div className="card">
@@ -84,57 +98,68 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
       </div>
       {err && <div className="error">{err}</div>}
       {added && (
-        <div className="ok">Vaccination recorded: {added.vaccineName}.{' '}
-          <a href={'/print/vaccination/' + added.id} target="_blank" rel="noreferrer">Print record</a></div>
+        <div className="ok">Vaccination recorded: {added.map(a => a.vaccineName).join(', ')}.{' '}
+          <a href={'/print/vaccination/' + added[0].id} target="_blank" rel="noreferrer">Print record</a></div>
       )}
       {adding && (
         <form onSubmit={give} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
           <div className="row">
-            <div style={{ flex: 2 }}><label>Name of vaccine *</label>
-              <input required autoFocus list="vax-names" autoComplete="off" value={f.vaccineName} onChange={setName} placeholder="e.g. Hepatitis B" /></div>
-            <div><label>Brand</label><input value={f.brand} onChange={set('brand')} /></div>
-            <div><label>Manufacturer</label><input value={f.manufacturer} onChange={set('manufacturer')} /></div>
-            <div><label>Batch no *</label><input required value={f.batchNo} onChange={set('batchNo')} /></div>
+            <div className="shrink"><label>Date given *</label><DatePicker label="Date given" value={dateGiven} onChange={setGiven} min={minYear} max={today} /></div>
+            <div style={{ flex: 3 }}><label>Notes (for all vaccines below)</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Reaction, remarks" /></div>
           </div>
           <datalist id="vax-names">{names.map(n => <option key={n} value={n} />)}</datalist>
-          <div className="row" style={{ marginTop: 12 }}>
-            <div><label>Date of manufacture *</label><DatePicker label="Date of manufacture" value={f.manufactureDate} onChange={setDate('manufactureDate')} min={minYear} max={f.dateGiven || today} /></div>
-            <div><label>Expiry date *</label><DatePicker label="Expiry date" value={f.expiryDate} onChange={setDate('expiryDate')} min={f.manufactureDate ? dayAfter(f.manufactureDate) : undefined} /></div>
-            <div><label>Dose</label><input list="vax-doses" value={f.doseLabel} onChange={set('doseLabel')} placeholder="Dose 1" /></div>
-            <div><label>Site</label>
-              <select value={f.site} onChange={set('site')}><option value=""></option>{SITES.map(s => <option key={s}>{s}</option>)}</select></div>
-          </div>
           <datalist id="vax-doses">{DOSES.map(d => <option key={d} value={d} />)}</datalist>
-          <div className="row" style={{ marginTop: 12 }}>
-            <div><label>Date given *</label><DatePicker label="Date given" value={f.dateGiven} onChange={setDate('dateGiven')} min={minYear} max={today} /></div>
-            <div><label>Next dose due</label><DatePicker label="Next dose due" value={f.nextDueDate} onChange={setDate('nextDueDate')} min={dayAfter(f.dateGiven || today)} /></div>
-            <div style={{ flex: 2 }}><label>Notes</label><input value={f.notes} onChange={set('notes')} placeholder="Reaction, remarks" /></div>
-          </div>
+          {items.map((it, i) => (
+            <div className="vax-row" key={it.key}>
+              <div className="vax-row-head">
+                <strong>Vaccine {i + 1}</strong>
+                {items.length > 1 && <button type="button" className="link" onClick={() => removeRow(it.key)}>Remove</button>}
+              </div>
+              <div className="row">
+                <div style={{ flex: 2 }}><label>Name of vaccine *</label>
+                  <input required autoFocus list="vax-names" autoComplete="off" value={it.vaccineName} onChange={setName(it.key)} placeholder="e.g. Hepatitis B" /></div>
+                <div><label>Brand</label><input value={it.brand} onChange={field(it.key, 'brand')} /></div>
+                <div><label>Manufacturer</label><input value={it.manufacturer} onChange={field(it.key, 'manufacturer')} /></div>
+              </div>
+              <div className="row" style={{ marginTop: 12 }}>
+                <div><label>Batch no *</label><input required value={it.batchNo} onChange={field(it.key, 'batchNo')} /></div>
+                <div><label>Expiry date *</label><DatePicker label={`Expiry date of vaccine ${i + 1}`} value={it.expiryDate} onChange={setExpiry(it.key)} min={dateGiven || undefined} /></div>
+                <div><label>Dose</label><input list="vax-doses" value={it.doseLabel} onChange={field(it.key, 'doseLabel')} placeholder="Dose 1" /></div>
+              </div>
+            </div>
+          ))}
           <div className="toolbar" style={{ marginTop: 12, marginBottom: 0 }}>
-            <button disabled={busy}>Save vaccination</button>
+            <button type="button" className="secondary" onClick={addRow}>+ Add another vaccine</button>
+            <span style={{ flex: 1 }} />
+            <button disabled={busy}>{items.length > 1 ? `Save ${items.length} vaccinations` : 'Save vaccination'}</button>
             <button type="button" className="secondary" onClick={() => { setAdding(false); setErr('') }}>Cancel</button>
           </div>
         </form>
       )}
       {list && list.length === 0 && !adding && <p className="muted" style={{ margin: 0 }}>No vaccinations recorded.</p>}
-      {list && list.length > 0 && (
+      {groups.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
           <table>
-            <thead><tr><th>Date given</th><th>Vaccine</th><th>Mfg / expiry</th><th>Dose / site</th><th>Next due</th><th></th></tr></thead>
-            <tbody>{list.map(x => {
-              const due = dueBadge(x.nextDueDate)
+            <thead><tr><th>Date given</th><th>Vaccines</th><th></th></tr></thead>
+            <tbody>{groups.map(g => {
+              const notesText = [...new Set(g.items.map(x => x.notes).filter(Boolean))].join('; ')
               return (
-                <tr key={x.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(x.dateGiven)}</td>
-                  <td><strong>{x.vaccineName}</strong>
-                    <div className="muted">{[x.brand, x.manufacturer !== x.brand && x.manufacturer, x.batchNo && 'Batch ' + x.batchNo].filter(Boolean).join(' · ')}</div>
-                    {x.notes && <div className="muted">{x.notes}</div>}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(x.manufactureDate)}<br />{fmtDate(x.expiryDate)}</td>
-                  <td>{x.doseLabel}{x.doseLabel && x.site && <br />}{x.site}</td>
-                  <td>{fmtDate(x.nextDueDate)}{due && <div><span className={'badge ' + due[1]}>{due[0]}</span></div>}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <a className="btn small secondary" href={'/print/vaccination/' + x.id} target="_blank" rel="noreferrer">Print</a>{' '}
-                    <button type="button" className="small secondary" onClick={() => remove(x)}>Delete</button>
+                <tr key={g.date}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(g.date)}</td>
+                  <td>
+                    {g.items.map(x => (
+                      <div key={x.id} className="vax-line">
+                        <div>
+                          <strong>{x.vaccineName}</strong>
+                          <div className="muted">{[x.brand, x.manufacturer !== x.brand && x.manufacturer, 'Batch ' + x.batchNo, x.expiryDate && 'Expires ' + fmtDate(x.expiryDate), x.doseLabel].filter(Boolean).join(' · ')}</div>
+                        </div>
+                        <button type="button" className="small secondary" onClick={() => remove(x)} title="Delete this vaccine" aria-label={`Delete ${x.vaccineName}`}>Delete</button>
+                      </div>
+                    ))}
+                    {notesText && <div className="muted" style={{ marginTop: 4 }}>Notes: {notesText}</div>}
+                  </td>
+                  <td className="vax-print">
+                    <a className="btn small secondary" href={'/print/vaccination/' + g.items[0].id} target="_blank" rel="noreferrer">Print</a>
                   </td>
                 </tr>
               )
@@ -142,6 +167,7 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
           </table>
         </div>
       )}
+      {dialog}
     </div>
   )
 }

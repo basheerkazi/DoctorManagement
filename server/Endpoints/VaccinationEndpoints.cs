@@ -3,13 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClinicDesk.Api.Endpoints;
 
-public record VaccinationInput(string? VaccineName, string? Brand, string? Manufacturer, string? BatchNo,
-    DateOnly? ManufactureDate, DateOnly? ExpiryDate, string? DoseLabel, DateOnly? DateGiven, string? Site,
-    DateOnly? NextDueDate, string? Notes);
+// One vaccine in a visit. A visit can give several vaccines at once; they share the date given and notes.
+public record VaccinationItem(string? VaccineName, string? Brand, string? Manufacturer, string? BatchNo,
+    DateOnly? ExpiryDate, string? DoseLabel);
+public record VaccinationInput(DateOnly? DateGiven, string? Notes, List<VaccinationItem>? Items);
 
 // Vaccines given to patients. The vaccine details are typed in with each record.
 public static class VaccinationEndpoints
 {
+    const int MaxPerVisit = 20;
+
     public static void MapVaccinations(this RouteGroupBuilder g)
     {
         g.MapGet("/patients/{id:int}/vaccinations", async (int id, AppDb db) =>
@@ -20,39 +23,44 @@ public static class VaccinationEndpoints
         g.MapGet("/vaccinations/recent", async (AppDb db) =>
         {
             var rows = await db.PatientVaccinations.OrderByDescending(x => x.Id).Take(500)
-                .Select(x => new { x.VaccineName, x.Brand, x.Manufacturer, x.BatchNo, x.ManufactureDate, x.ExpiryDate })
+                .Select(x => new { x.VaccineName, x.Brand, x.Manufacturer, x.BatchNo, x.ExpiryDate })
                 .ToListAsync();
             return rows.DistinctBy(x => (x.VaccineName.ToLower(), x.Brand.ToLower(), x.BatchNo.ToLower())).Take(100);
         });
 
+        // Records every vaccine of the visit together: if one is not valid, none is saved.
         g.MapPost("/patients/{id:int}/vaccinations", async (int id, VaccinationInput input, AppDb db) =>
         {
             if (!await db.Patients.AnyAsync(p => p.Id == id)) return Results.NotFound();
-            var name = (input.VaccineName ?? "").Trim();
-            var batch = (input.BatchNo ?? "").Trim();
+            var items = input.Items ?? [];
             string? error =
-                name == "" ? "Name of vaccine is required"
-                : batch == "" ? "Batch no is required"
-                : input.ManufactureDate is null ? "Date of manufacture is required"
-                : input.ExpiryDate is null ? "Expiry date is required"
-                : input.DateGiven is null ? "Date given is required"
-                : input.ExpiryDate <= input.ManufactureDate ? "Expiry date must be after the date of manufacture"
+                input.DateGiven is null ? "Date given is required"
                 : input.DateGiven > Dates.Today ? "Date given cannot be in the future"
-                : input.ManufactureDate > input.DateGiven ? "Date of manufacture cannot be after the date given"
-                : input.ExpiryDate < input.DateGiven ? "This vaccine had expired on the date given"
-                : input.NextDueDate <= input.DateGiven ? "Next due date must be after the date given"
+                : items.Count == 0 ? "Add at least one vaccine"
+                : items.Count > MaxPerVisit ? $"At most {MaxPerVisit} vaccines can be added at a time"
                 : null;
-            if (error is not null) return Results.BadRequest(new { error });
-            var v = new PatientVaccination
+            for (var i = 0; error is null && i < items.Count; i++)
             {
-                PatientId = id, VaccineName = name, Brand = (input.Brand ?? "").Trim(), Manufacturer = (input.Manufacturer ?? "").Trim(),
-                BatchNo = batch, ManufactureDate = input.ManufactureDate, ExpiryDate = input.ExpiryDate,
-                DoseLabel = (input.DoseLabel ?? "").Trim(), DateGiven = input.DateGiven!.Value, Site = (input.Site ?? "").Trim(),
-                NextDueDate = input.NextDueDate, Notes = (input.Notes ?? "").Trim(),
-            };
-            db.PatientVaccinations.Add(v);
+                var x = items[i];
+                var problem =
+                    (x.VaccineName ?? "").Trim() == "" ? "Name of vaccine is required"
+                    : (x.BatchNo ?? "").Trim() == "" ? "Batch no is required"
+                    : x.ExpiryDate is null ? "Expiry date is required"
+                    : x.ExpiryDate < input.DateGiven ? "This vaccine had expired on the date given"
+                    : null;
+                if (problem is not null) error = items.Count > 1 ? $"Vaccine {i + 1}: {problem}" : problem;
+            }
+            if (error is not null) return Results.BadRequest(new { error });
+
+            var saved = items.Select(x => new PatientVaccination
+            {
+                PatientId = id, VaccineName = x.VaccineName!.Trim(), Brand = (x.Brand ?? "").Trim(), Manufacturer = (x.Manufacturer ?? "").Trim(),
+                BatchNo = x.BatchNo!.Trim(), ExpiryDate = x.ExpiryDate, DoseLabel = (x.DoseLabel ?? "").Trim(),
+                DateGiven = input.DateGiven!.Value, Notes = (input.Notes ?? "").Trim(),
+            }).ToList();
+            db.PatientVaccinations.AddRange(saved);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/vaccinations/{v.Id}", v);
+            return Results.Created($"/api/vaccinations/{saved[0].Id}", saved);
         });
 
         g.MapGet("/vaccinations/{id:int}", async (int id, AppDb db) =>

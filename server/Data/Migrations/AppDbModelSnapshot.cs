@@ -431,6 +431,10 @@ namespace ClinicDesk.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Treatment")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("VisitId")
                         .HasColumnType("integer");
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, ageFromDob, RELATIONS } from '../api'
+import { api, ageFromDob, currentAge, yearsSinceRegistered, RELATIONS } from '../api'
 import PatientPicker from './PatientPicker'
 import DobInput from './DobInput'
 
@@ -28,14 +28,15 @@ export default function PatientForm() {
   }, [id]) // eslint-disable-line
   const setMember = (i, patch) => setMembers(members.map((m, n) => n === i ? { ...m, ...patch } : m))
   useEffect(() => {
-    if (id) api.get('/patients/' + id).then(x => setP({ ...empty, ...x, dateOfBirth: x.dateOfBirth || '', ageYears: x.dateOfBirth ? ageFromDob(x.dateOfBirth) : x.ageYears ?? '' })).catch(e => setErr(e.message))
+    if (id) api.get('/patients/' + id).then(x => setP({ ...empty, ...x, dateOfBirth: x.dateOfBirth || '', ageYears: currentAge(x) ?? '' })).catch(e => setErr(e.message))
   }, [id])
   const set = (k) => (e) => setP({ ...p, [k]: e.target.value })
   // Age follows date of birth; clearing the date of birth clears the calculated age
   const setDob = (dob) => setP(prev => ({ ...prev, dateOfBirth: dob, ageYears: dob ? ageFromDob(dob) : prev.dateOfBirth ? '' : prev.ageYears }))
   const save = async (e) => {
     e.preventDefault(); setErr('')
-    const body = { ...p, dateOfBirth: p.dateOfBirth || null, ageYears: p.ageYears === '' ? null : Number(p.ageYears) }
+    // The age is stored as it was at registration, so it keeps going up by itself (see currentAge)
+    const body = { ...p, dateOfBirth: p.dateOfBirth || null, ageYears: p.ageYears === '' ? null : Math.max(Number(p.ageYears) - (p.dateOfBirth ? 0 : yearsSinceRegistered(p)), 0) }
     try {
       if (!id && famMode === 'member' && !linkTo) { setErr('Pick the family member this patient belongs to'); return }
       const r = id ? await api.put('/patients/' + id, body) : await api.post('/patients', body)
