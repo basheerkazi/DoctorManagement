@@ -223,3 +223,37 @@ td.num, th.num { text-align: right; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 @keyframes modal-fade { from { opacity: 0; } }
 @keyframes modal-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+/* Date picker you can also type into (DD/MM/YYYY) */
+.dp-typed, .dp-typed:hover { padding: 0; gap: 0; }
+.dp-typed input { border: 0; background: none; box-shadow: none; padding: 9px 4px 9px 11px; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.dp-typed input:focus { box-shadow: none; }
+.dp-typed:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); }
+.dp-typed.invalid { border-color: var(--danger); }
+.dp-icon, .dp-icon:hover { background: none; color: inherit; padding: 9px 11px; border: 0; border-radius: 0 8px 8px 0; }
+.dp-icon:hover { background: var(--hover); }
+.dp-problem { color: var(--danger); font-size: 12px; margin-top: 4px; }
+
+/* Giving several vaccines in one visit */
+.vax-row { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
+.vax-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.vax-line { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+.vax-line:last-of-type { border-bottom: 0; }
+
+/* Vaccination printout: name, batch and expiry */
+.print-page .vax-table { border: 1px solid #cfd6df; }
+.print-page .vax-table th, .print-page .vax-table td { padding: 8px 10px; border-bottom: 1px solid #cfd6df; }
+.print-page .vax-table th { background: #f3f4f6; }
+
+textarea.treatment { min-height: 56px; resize: vertical; }
+/* Prescription table: the medicine suggestions must be able to drop below the table, so it cannot clip (overflow: hidden) */
+.card table.rx-table { overflow: visible; }
+.rx-table thead th:first-child { border-top-left-radius: 7px; }
+.rx-table thead th:last-child { border-top-right-radius: 7px; }
+.rx-table tbody tr:last-child td:first-child { border-bottom-left-radius: 7px; }
+.rx-table tbody tr:last-child td:last-child { border-bottom-right-radius: 7px; }
+/* Printouts (prescription, vaccination record, bill): Times New Roman 10pt. The screen UI keeps its own font. */
+.print-page, .print-page.rx-pad { font-family: "Times New Roman", Times, serif; font-size: 10pt; }
+.print-page th, .print-page td, .print-page.rx-pad th, .print-page.rx-pad td { font-family: inherit; font-size: inherit; }
+/* Print button of a vaccination day: level with the first vaccine's Delete button */
+td.vax-print { white-space: nowrap; width: 1%; padding-top: 16px; }

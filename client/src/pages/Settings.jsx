@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import BackupPanel from './BackupPanel'
 
 export default function Settings() {
   const [s, setS] = useState(null)
@@ -41,6 +42,7 @@ export default function Settings() {
           <div className="shrink"><button>Change</button></div>
         </div>
       </form>
+      <BackupPanel />
     </>
   )
 }

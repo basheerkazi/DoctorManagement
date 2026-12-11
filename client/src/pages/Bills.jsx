@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmtDateTime, money, todayStr } from '../api'
+import DatePicker from './DatePicker'
 
 export default function Bills() {
   const [from, setFrom] = useState(todayStr())
@@ -13,9 +14,9 @@ export default function Bills() {
     <>
       <div className="toolbar">
         <h1>Bills</h1>
-        <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ width: 160 }} />
+        <div style={{ width: 170 }}><DatePicker required label="From date" value={from} onChange={v => v && setFrom(v)} /></div>
         <span>to</span>
-        <input type="date" value={to} onChange={e => setTo(e.target.value)} style={{ width: 160 }} />
+        <div style={{ width: 170 }}><DatePicker required label="To date" value={to} onChange={v => v && setTo(v)} /></div>
         <Link className="btn" to="/bills/new">+ New bill</Link>
       </div>
       {err && <div className="error">{err}</div>}

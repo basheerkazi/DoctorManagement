@@ -90,10 +90,12 @@ public class PrescriptionItem
     public int Id { get; set; }
     public int VisitId { get; set; }
     public string MedicineName { get; set; } = "";
-    public string Dosage { get; set; } = "";      // e.g. 1-0-1
-    public string Timing { get; set; } = "";      // e.g. After food
-    public int? Days { get; set; }
+    public string Treatment { get; set; } = "";   // how the medicine is taken, typed in by the doctor
     public string Quantity { get; set; } = "";
+    // No longer entered; kept so prescriptions written earlier still show their dosage, timing, days and instructions.
+    public string Dosage { get; set; } = "";
+    public string Timing { get; set; } = "";
+    public int? Days { get; set; }
     public string Instructions { get; set; } = "";
 }
 

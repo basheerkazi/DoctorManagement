@@ -3,14 +3,16 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, ageText, fmtDate } from '../api'
 import PadSheet from './PadSheet'
 
+// Prescriptions written before Treatment existed show their old dosage, timing, days and instructions
+const treatmentText = (i) => i.treatment || [i.dosage, i.timing, i.days ? i.days + ' days' : '', i.instructions].filter(Boolean).join(', ')
+
 export default function PrescriptionPrint() {
   const { id } = useParams()
   const nav = useNavigate()
   const [v, setV] = useState(null)
-  const [footer, setFooter] = useState('')
   const [err, setErr] = useState('')
   useEffect(() => {
-    Promise.all([api.get('/visits/' + id), api.get('/settings')]).then(([a, s]) => { setV(a); setFooter(s.prescriptionFooter) }).catch(e => setErr(e.message))
+    api.get('/visits/' + id).then(setV).catch(e => setErr(e.message))
   }, [id])
   if (err) return <div className="error">{err}</div>
   if (!v) return <p>Loading...</p>
@@ -34,18 +36,16 @@ export default function PrescriptionPrint() {
       <div className="rx">℞</div>
       {v.items.length > 0 ? (
         <table>
-          <thead><tr><th>#</th><th>Medicine</th><th>Dosage</th><th>When</th><th>Days</th><th>Qty</th></tr></thead>
+          <thead><tr><th>#</th><th>Medicine</th></tr></thead>
           <tbody>{v.items.map((i, n) => (
-            <tr key={i.id}><td>{n + 1}</td><td><strong>{i.medicineName}</strong>{i.instructions && <div className="muted">{i.instructions}</div>}</td>
-              <td>{i.dosage}</td><td>{i.timing}</td><td>{i.days}</td><td>{i.quantity}</td></tr>))}
+            <tr key={i.id}><td>{n + 1}</td>
+              <td><strong>{i.medicineName}</strong>{treatmentText(i) && <div style={{ whiteSpace: 'pre-wrap' }}>{treatmentText(i)}</div>}</td></tr>))}
           </tbody>
         </table>
       ) : <p className="muted">No medicines prescribed.</p>}
       {v.investigations && <div style={{ marginTop: 8 }}><strong>Investigations:</strong> {v.investigations}</div>}
       {v.advice && <div style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}><strong>Advice:</strong> {v.advice}</div>}
       {v.followUpDate && <div style={{ marginTop: 6 }}><strong>Next visit:</strong> {fmtDate(v.followUpDate)}</div>}
-      <div className="sign">______________________<br />Signature</div>
-      {footer && <div style={{ marginTop: 8, textAlign: 'center' }} className="muted">{footer}</div>}
     </PadSheet>
   )
 }

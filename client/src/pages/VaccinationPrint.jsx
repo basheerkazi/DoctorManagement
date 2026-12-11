@@ -3,31 +3,27 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, ageText, fmtDate } from '../api'
 import PrintHeader from './PrintHeader'
 
-// Printout of one vaccine given to a patient, on plain A4 paper (the clinic header is printed too).
+// Printout of the vaccines given to a patient on one day, on plain A4 paper (the clinic header is printed too).
+// The id is any one vaccination of that day; the others given the same day are printed with it.
+// Shows only the name of each vaccine, its batch and its expiry date.
 export default function VaccinationPrint() {
   const { id } = useParams()
   const nav = useNavigate()
-  const [v, setV] = useState(null)
+  const [v, setV] = useState(null) // the vaccination opened (with the patient)
+  const [given, setGiven] = useState(null) // all vaccines given that day
   const [s, setS] = useState(null)
   const [err, setErr] = useState('')
   useEffect(() => {
-    Promise.all([api.get('/vaccinations/' + id), api.get('/settings')]).then(([a, c]) => { setV(a); setS(c) }).catch(e => setErr(e.message))
+    (async () => {
+      const [one, clinic] = await Promise.all([api.get('/vaccinations/' + id), api.get('/settings')])
+      const all = await api.get(`/patients/${one.patientId}/vaccinations`)
+      setV(one); setS(clinic)
+      setGiven(all.filter(x => x.dateGiven === one.dateGiven).sort((a, b) => a.id - b.id))
+    })().catch(e => setErr(e.message))
   }, [id])
   if (err) return <div className="error">{err}</div>
-  if (!v || !s) return <p>Loading...</p>
+  if (!v || !s || !given) return <p>Loading...</p>
   const p = v.patient
-  const rows = [
-    ['Vaccine', <strong key="n">{v.vaccineName}</strong>],
-    ['Brand', v.brand],
-    ['Manufacturer', v.manufacturer],
-    ['Batch no', v.batchNo],
-    ['Date of manufacture', fmtDate(v.manufactureDate)],
-    ['Expiry date', fmtDate(v.expiryDate)],
-    ['Dose', v.doseLabel],
-    ['Site', v.site],
-    ['Date given', <strong key="d">{fmtDate(v.dateGiven)}</strong>],
-    ['Next dose due', fmtDate(v.nextDueDate)],
-  ].filter(r => r[1])
   return (
     <>
       <div className="print-actions">
@@ -41,10 +37,12 @@ export default function VaccinationPrint() {
           <div>Patient: <strong>{p.fullName}</strong> ({p.patientCode})<br />{ageText(p)} {p.gender}{p.phone && <> · {p.phone}</>}</div>
           <div style={{ textAlign: 'right' }}>Date: <strong>{fmtDate(v.dateGiven)}</strong></div>
         </div>
-        <table className="kv-table">
-          <tbody>{rows.map(([k, val]) => <tr key={k}><th>{k}</th><td>{val}</td></tr>)}</tbody>
+        <table className="vax-table">
+          <thead><tr><th>Name of vaccine</th><th>Batch no</th><th>Expiry date</th></tr></thead>
+          <tbody>
+            {given.map(x => <tr key={x.id}><td><strong>{x.vaccineName}</strong></td><td>{x.batchNo}</td><td>{fmtDate(x.expiryDate)}</td></tr>)}
+          </tbody>
         </table>
-        {v.notes && <p style={{ whiteSpace: 'pre-wrap' }}><strong>Notes:</strong> {v.notes}</p>}
         <div className="sign">______________________<br />{s.doctorName}</div>
       </div>
     </>

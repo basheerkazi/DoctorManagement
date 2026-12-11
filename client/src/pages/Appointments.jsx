@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, fmtTime, todayStr } from '../api'
 import PatientPicker from './PatientPicker'
 import TimeInput from './TimeInput'
+import DatePicker from './DatePicker'
 import useConfirm from './ConfirmDialog'
 
 export default function Appointments() {
@@ -42,7 +43,7 @@ export default function Appointments() {
     <>
       <div className="toolbar">
         <h1>Appointments</h1>
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{ width: 170 }} />
+        <div style={{ width: 170 }}><DatePicker required label="Appointments date" value={date} onChange={v => v && setDate(v)} /></div>
       </div>
       {err && <div className="error">{err}</div>}
       <form className="card" onSubmit={add}>

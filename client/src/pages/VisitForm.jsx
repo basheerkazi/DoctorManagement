@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ageText, fmtDate } from '../api'
+import DatePicker from './DatePicker'
 
-const blankItem = () => ({ medicineName: '', dosage: '', timing: '', days: '', quantity: '', instructions: '' })
+const blankItem = () => ({ medicineName: '', treatment: '' })
+// A prescription written before Treatment existed shows its old dosage, timing, days and instructions as the treatment
+const legacyTreatment = (i) => i.treatment ? i : {
+  ...i, treatment: [i.dosage, i.timing, i.days ? i.days + ' days' : '', i.instructions].filter(Boolean).join(', '),
+}
 const empty = { complaints: '', examination: '', bloodPressure: '', pulse: '', temperature: '', weight: '', spO2: '', diagnosis: '', investigations: '', advice: '', followUpDate: '', items: [blankItem()] }
 
 function MedicineInput({ value, onChange, onPick }) {
@@ -27,7 +32,7 @@ function MedicineInput({ value, onChange, onPick }) {
       const step = e.key === 'ArrowDown' ? 1 : -1
       setActive(a => a < 0 ? (step > 0 ? 0 : list.length - 1) : (a + step + list.length) % list.length)
     } else if ((e.key === 'Enter' || e.key === 'Tab') && showing && list[active]) {
-      if (e.key === 'Enter') e.preventDefault() // Tab still moves on to Dosage
+      if (e.key === 'Enter') e.preventDefault() // Tab still moves on to Treatment
       choose(list[active])
     } else if (e.key === 'Escape' && open) {
       e.preventDefault(); setOpen(false)
@@ -66,7 +71,7 @@ export function VisitEditor({ visitId, patientId: initialPatientId, appointmentI
   useEffect(() => {
     if (id) api.get('/visits/' + id).then(x => {
       setPatientId(x.patientId)
-      setV({ ...empty, ...x, followUpDate: x.followUpDate || '', items: x.items.length ? x.items.map(i => ({ ...i, days: i.days ?? '' })) : [blankItem()] })
+      setV({ ...empty, ...x, followUpDate: x.followUpDate || '', items: x.items.length ? x.items.map(legacyTreatment) : [blankItem()] })
     }).catch(e => setErr(e.message))
   }, [id])
   useEffect(() => {
@@ -81,13 +86,12 @@ export function VisitEditor({ visitId, patientId: initialPatientId, appointmentI
   const setItem = (idx, patch) => setV({ ...v, items: v.items.map((it, i) => i === idx ? { ...it, ...patch } : it) })
   const addItem = () => setV({ ...v, items: [...v.items, blankItem()] })
   const removeItem = (idx) => setV({ ...v, items: v.items.filter((_, i) => i !== idx) })
-  const copyLast = () => lastVisit && setV({ ...v, items: lastVisit.items.map(i => ({ ...i, id: 0, days: i.days ?? '' })) })
+  const copyLast = () => lastVisit && setV({ ...v, items: lastVisit.items.map(i => ({ ...legacyTreatment(i), id: 0 })) })
 
   const save = async (andPrint) => {
     setErr(''); setBusy(true)
     const body = {
       ...v, patientId, followUpDate: v.followUpDate || null,
-      items: v.items.map(i => ({ ...i, days: i.days === '' ? null : Number(i.days) })),
     }
     if (!id) delete body.visitDate
     try {
@@ -126,32 +130,26 @@ export function VisitEditor({ visitId, patientId: initialPatientId, appointmentI
         <div className="toolbar"><h2 style={{ margin: 0, flex: 1 }}>Prescription</h2>
           {lastVisit?.items?.length > 0 && <button type="button" className="small secondary" onClick={copyLast}>Copy last prescription</button>}
         </div>
-        <table>
-          <thead><tr><th style={{ width: '30%' }}>Medicine</th><th>Dosage</th><th>When</th><th style={{ width: 70 }}>Days</th><th style={{ width: 80 }}>Qty</th><th>Instructions</th><th></th></tr></thead>
+        <table className="rx-table">
+          <thead><tr><th style={{ width: '35%' }}>Medicine</th><th>Treatment</th><th></th></tr></thead>
           <tbody>
             {v.items.map((it, idx) => (
               <tr key={idx}>
                 <td><MedicineInput value={it.medicineName} onChange={val => setItem(idx, { medicineName: val })}
-                  onPick={m => setItem(idx, { medicineName: m.name, dosage: it.dosage || m.defaultDosage, timing: it.timing || m.defaultTiming, days: it.days || (m.defaultDays ?? '') })} /></td>
-                <td><input list="dosages" value={it.dosage} onChange={e => setItem(idx, { dosage: e.target.value })} placeholder="1-0-1" /></td>
-                <td><input list="timings" value={it.timing} onChange={e => setItem(idx, { timing: e.target.value })} /></td>
-                <td><input type="number" min="0" value={it.days} onChange={e => setItem(idx, { days: e.target.value })} /></td>
-                <td><input value={it.quantity} onChange={e => setItem(idx, { quantity: e.target.value })} /></td>
-                <td><input value={it.instructions} onChange={e => setItem(idx, { instructions: e.target.value })} /></td>
+                  onPick={m => setItem(idx, { medicineName: m.name })} /></td>
+                <td><textarea rows={2} className="treatment" value={it.treatment} onChange={e => setItem(idx, { treatment: e.target.value })} placeholder="e.g. 1 tablet twice a day after food for 5 days" /></td>
                 <td><button type="button" className="small secondary" onClick={() => removeItem(idx)}>✕</button></td>
               </tr>
             ))}
           </tbody>
         </table>
-        <datalist id="dosages">{['1-0-0', '0-1-0', '0-0-1', '1-0-1', '1-1-1', '1-1-1-1', 'SOS', 'Once a week'].map(x => <option key={x} value={x} />)}</datalist>
-        <datalist id="timings">{['After food', 'Before food', 'Empty stomach', 'At bedtime', 'With food'].map(x => <option key={x} value={x} />)}</datalist>
         <div style={{ marginTop: 8 }}><button type="button" className="small secondary" onClick={addItem}>+ Add medicine</button></div>
       </div>
 
       <div className="card">
         <div className="row">
           <div style={{ flex: 3 }}><label>Advice</label><textarea value={v.advice} onChange={set('advice')} placeholder="Diet, rest, precautions..." /></div>
-          <div><label>Follow-up date</label><input type="date" value={v.followUpDate} onChange={set('followUpDate')} /></div>
+          <div><label>Follow-up date</label><DatePicker label="Follow-up date" value={v.followUpDate} onChange={d => setV(prev => ({ ...prev, followUpDate: d }))} /></div>
         </div>
       </div>
 

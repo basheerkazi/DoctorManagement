@@ -59,6 +59,7 @@ secured.MapMedicines();
 secured.MapVaccinations();
 secured.MapBills();
 secured.MapReports();
+secured.MapBackups();
 
 // React app routes fall back to index.html
 app.MapFallbackToFile("index.html");

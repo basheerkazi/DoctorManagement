@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, fmtDate, money, todayStr } from '../api'
+import DatePicker from './DatePicker'
 
 const monthStart = () => todayStr().slice(0, 8) + '01'
 
@@ -13,9 +14,9 @@ export default function Reports() {
     <>
       <div className="toolbar no-print">
         <h1>Reports</h1>
-        <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ width: 160 }} />
+        <div style={{ width: 170 }}><DatePicker required label="From date" value={from} onChange={v => v && setFrom(v)} /></div>
         <span>to</span>
-        <input type="date" value={to} onChange={e => setTo(e.target.value)} style={{ width: 160 }} />
+        <div style={{ width: 170 }}><DatePicker required label="To date" value={to} onChange={v => v && setTo(v)} /></div>
         <button className="secondary" onClick={() => window.print()}>Print</button>
       </div>
       {err && <div className="error">{err}</div>}

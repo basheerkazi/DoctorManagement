@@ -130,7 +130,7 @@ export default function Opd() {
                 {history.visits.slice(0, 5).map(v => (
                   <div key={v.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
                     <strong>{fmtDate(v.visitDate)}</strong> {v.diagnosis && '· ' + v.diagnosis} {v.bloodPressure && <span className="muted"> · BP {v.bloodPressure}</span>}
-                    {v.items.length > 0 && <div className="muted" style={{ fontSize: 13 }}>{v.items.map(i => `${i.medicineName} ${i.dosage}`).join(', ')}</div>}
+                    {v.items.length > 0 && <div className="muted" style={{ fontSize: 13 }}>{v.items.map(i => `${i.medicineName} ${(i.treatment || [i.dosage, i.timing, i.days ? i.days + ' days' : '', i.instructions].filter(Boolean).join(', '))}`.trim()).join(', ')}</div>}
                   </div>
                 ))}
               </details>

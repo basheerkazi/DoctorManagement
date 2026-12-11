@@ -42,16 +42,33 @@ export const fmtTime = (t) => {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 export const money =(n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-export const ageFromDob = (dob) => {
-  const b = new Date(dob + 'T00:00:00'), n = new Date()
-  let a = n.getFullYear() - b.getFullYear()
-  if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--
-  return a
+// Whole years from a date to today (birthdays count from the day itself)
+const fullYears = (from) => {
+  const n = new Date()
+  let a = n.getFullYear() - from.getFullYear()
+  if (n < new Date(n.getFullYear(), from.getMonth(), from.getDate())) a--
+  return Math.max(a, 0)
+}
+// Age today from a 'YYYY-MM-DD' date of birth
+export const ageFromDob = (dob) => fullYears(new Date(dob + 'T00:00:00'))
+// Whole years since the patient was registered (for a patient saved with an age instead of a date of birth)
+export const yearsSinceRegistered = (p) => p?.createdAt ? fullYears(new Date(p.createdAt)) : 0
+// Age today in years: from the date of birth; without one, the age given at registration plus the years since
+export const currentAge = (p) => {
+  if (!p) return null
+  if (p.dateOfBirth) return ageFromDob(p.dateOfBirth)
+  return p.ageYears != null ? p.ageYears + yearsSinceRegistered(p) : null
 }
 export const ageText = (p) => {
-  if (!p) return ''
-  if (p.dateOfBirth) return ageFromDob(p.dateOfBirth) + ' yrs'
-  return p.ageYears != null ? p.ageYears + ' yrs' : ''
+  const a = currentAge(p)
+  if (a == null) return ''
+  // babies: show months, from the date of birth
+  if (a === 0 && p.dateOfBirth) {
+    const b = new Date(p.dateOfBirth + 'T00:00:00'), n = new Date()
+    const months = (n.getFullYear() - b.getFullYear()) * 12 + n.getMonth() - b.getMonth() - (n.getDate() < b.getDate() ? 1 : 0)
+    return months > 0 ? months + (months === 1 ? ' mth' : ' mths') : Math.floor((n - b) / 86400000) + ' days'
+  }
+  return a + ' yrs'
 }
 
 export const RELATIONS = ['Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Grandfather', 'Grandmother',
