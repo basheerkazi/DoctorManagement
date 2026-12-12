@@ -18,7 +18,10 @@ export default function PadSheet({ actions, children }) {
   const [top, bottom, left, right] = PAD_FIELDS.map(([k]) => mm(pad[k]))
   return (
     <>
-      <style>{`@page { size: A5 portrait; margin: ${top}mm ${right}mm ${bottom}mm ${left}mm; }`}</style>
+      {/* The page margin is 0 so the browser has no room to print its date, title and address. The pad margins are
+          padding instead, repeated on every page by box-decoration-break. */}
+      <style>{`@page { size: A5 portrait; margin: 0; }
+        @media print { .print-page.rx-pad { padding: ${top}mm ${right}mm ${bottom}mm ${left}mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; } }`}</style>
       <div className="print-actions">
         <button onClick={() => window.print()}>Print</button>
         {actions}
@@ -29,7 +32,7 @@ export default function PadSheet({ actions, children }) {
           <label key={k}>{label}<input type="number" min="0" max="90" value={pad[k]} onChange={e => changePad({ ...pad, [k]: e.target.value })} /></label>
         ))}
         <button type="button" className="link" onClick={() => changePad(PAD_DEFAULT)}>Reset</button>
-        <div className="muted">Paper A5. In the print window keep Margins on "Default", Scale 100%, and turn off "Headers and footers". The dashed lines are not printed.</div>
+        <div className="muted">Paper A5. In the print window keep Margins on "Default", Scale 100%. The dashed lines are not printed.</div>
       </div>
       <div className="print-page rx-pad" style={{ '--pad-top': top + 'mm', '--pad-bottom': bottom + 'mm', '--pad-left': left + 'mm', '--pad-right': right + 'mm' }}>
         {children}
