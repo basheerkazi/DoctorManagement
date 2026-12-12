@@ -24,13 +24,11 @@ export default function PrescriptionPrint() {
   </>
   return (
     <PadSheet actions={actions}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-        <div><strong>{p.fullName}</strong> ({p.patientCode}) · {ageText(p)} {p.gender}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <div><strong className="pt-name">{p.fullName}</strong> ({p.patientCode}) · {ageText(p)} {p.gender}</div>
         <div style={{ whiteSpace: 'nowrap' }}>Date: {fmtDate(v.visitDate)}</div>
       </div>
       {vitals.length > 0 && <div style={{ marginTop: 4 }}>{vitals.map(([k, val]) => <span key={k} style={{ marginRight: 12 }}>{k}: {val}</span>)}</div>}
-      {p.allergies && <div style={{ marginTop: 4 }}><strong>Allergies:</strong> {p.allergies}</div>}
-      {v.complaints && <div style={{ marginTop: 4 }}><strong>Complaints:</strong> {v.complaints}</div>}
       {v.examination && <div style={{ marginTop: 4 }}><strong>Findings:</strong> {v.examination}</div>}
       {v.diagnosis && <div style={{ marginTop: 4 }}><strong>Diagnosis:</strong> {v.diagnosis}</div>}
       <div className="rx">℞</div>

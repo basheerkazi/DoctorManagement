@@ -5,7 +5,15 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
-var builder = WebApplication.CreateBuilder(args);
+// Can run as a Windows service (installed by Install-Service.bat) so it starts with the PC.
+// A service starts in System32, so its files (appsettings.json, wwwroot, jwt.key) are looked up next to the app instead.
+var asService = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService();
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = asService ? AppContext.BaseDirectory : null,
+});
+builder.Host.UseWindowsService(o => o.ServiceName = "ClinicDesk");
 
 builder.Services.AddDbContext<AppDb>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));

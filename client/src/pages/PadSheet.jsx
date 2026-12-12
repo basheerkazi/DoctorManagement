@@ -3,7 +3,7 @@ import { useState } from 'react'
 // Prints on a pre-printed A5 (half A4) pad: the clinic and doctor details are already on the paper,
 // so only the content is printed, inside these margins (in mm). Used by the prescription and vaccination printouts.
 const PAD_KEY = 'cd_rx_pad'
-const PAD_DEFAULT = { top: 45, bottom: 20, left: 10, right: 10 }
+const PAD_DEFAULT = { top: 45, bottom: 32, left: 12, right: 12 }
 const PAD_FIELDS = [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']]
 const mm = (x) => Math.min(Math.max(Number(x) || 0, 0), 90)
 // Saved per computer, because the right values depend on the printer and the pad

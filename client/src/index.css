@@ -257,3 +257,5 @@ textarea.treatment { min-height: 56px; resize: vertical; }
 .print-page th, .print-page td, .print-page.rx-pad th, .print-page.rx-pad td { font-family: inherit; font-size: inherit; }
 /* Print button of a vaccination day: level with the first vaccine's Delete button */
 td.vax-print { white-space: nowrap; width: 1%; padding-top: 16px; }
+/* Patient name on the prescription and vaccination printouts */
+.print-page .pt-name { font-size: 14pt; }
