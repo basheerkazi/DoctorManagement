@@ -38,6 +38,7 @@ export default function DatePicker({ label, value, onChange, min, max, typeable 
   const box = useRef(null)
   const field = useRef(null)
   const input = useRef(null)
+  const pop = useRef(null)
   const [focused, setFocused] = useState(false)
 
   // Follow outside changes to the value (e.g. cleared by the form), but not our own typing
@@ -49,6 +50,21 @@ export default function DatePicker({ label, value, onChange, min, max, typeable 
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
+
+  // A field near the right edge of the window: line the calendar up with the field's right side, so it is not cut off
+  useLayoutEffect(() => {
+    const el = pop.current
+    if (!el) return
+    const place = () => {
+      el.style.left = '0'; el.style.right = 'auto'
+      if (el.getBoundingClientRect().right > document.documentElement.clientWidth - 8) { el.style.left = 'auto'; el.style.right = '0' }
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
+  // A date typed while the calendar is open: show its month
+  useEffect(() => { if (open && value) goTo(...yearMonth(value)) }, [value]) // eslint-disable-line
 
   const today = todayStr()
   const thisYear = Number(today.slice(0, 4))
@@ -122,7 +138,7 @@ export default function DatePicker({ label, value, onChange, min, max, typeable 
       )}
       {problem && <div className="dp-problem" role="alert">{problem}</div>}
       {open && (
-        <div className="dp-pop" role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
+        <div ref={pop} className="dp-pop" role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
           <div className="dp-head">
             <button type="button" className="small secondary" aria-label="Previous month" disabled={view.y === minY && view.m === minM} onClick={() => goTo(view.y, view.m - 1)}>‹</button>
             <select aria-label="Month" value={view.m} onChange={e => goTo(view.y, Number(e.target.value))}>

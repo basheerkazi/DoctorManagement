@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, ageText, fmtDate } from '../api'
+import { api, ageText, fmtDate, treatmentText } from '../api'
 import PadSheet from './PadSheet'
-
-// Prescriptions written before Treatment existed show their old dosage, timing, days and instructions
-const treatmentText = (i) => i.treatment || [i.dosage, i.timing, i.days ? i.days + ' days' : '', i.instructions].filter(Boolean).join(', ')
 
 export default function PrescriptionPrint() {
   const { id } = useParams()
@@ -18,6 +15,7 @@ export default function PrescriptionPrint() {
   if (!v) return <p>Loading...</p>
   const p = v.patient
   const vitals = [['BP', v.bloodPressure], ['Pulse', v.pulse], ['Temp', v.temperature], ['Wt', v.weight], ['SpO2', v.spO2]].filter(x => x[1])
+  const hasDays = v.items.some(i => i.days)
   const actions = <>
     <button className="secondary" onClick={() => nav('/patients/' + v.patientId)}>Back to patient</button>
     <button className="secondary" onClick={() => nav(`/bills/new?patientId=${v.patientId}&visitId=${v.id}`)}>Make bill</button>
@@ -34,10 +32,11 @@ export default function PrescriptionPrint() {
       <div className="rx">℞</div>
       {v.items.length > 0 ? (
         <table>
-          <thead><tr><th>#</th><th>Medicine</th></tr></thead>
+          <thead><tr><th>#</th><th>Medicine</th>{hasDays && <th style={{ whiteSpace: 'nowrap' }}>No. of days</th>}</tr></thead>
           <tbody>{v.items.map((i, n) => (
             <tr key={i.id}><td>{n + 1}</td>
-              <td><strong>{i.medicineName}</strong>{treatmentText(i) && <div style={{ whiteSpace: 'pre-wrap' }}>{treatmentText(i)}</div>}</td></tr>))}
+              <td><strong>{i.medicineName}</strong>{treatmentText(i) && <div style={{ whiteSpace: 'pre-wrap' }}>{treatmentText(i)}</div>}</td>
+              {hasDays && <td>{i.days}</td>}</tr>))}
           </tbody>
         </table>
       ) : <p className="muted">No medicines prescribed.</p>}

@@ -16,6 +16,7 @@ import BillForm from './pages/BillForm'
 import ReceiptPrint from './pages/ReceiptPrint'
 import Medicines from './pages/Medicines'
 import VaccinationPrint from './pages/VaccinationPrint'
+import HistoryPrint from './pages/HistoryPrint'
 import Reports from './pages/Reports'
 import Opd from './pages/Opd'
 import Settings from './pages/Settings'
@@ -83,6 +84,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/print/prescription/:id" element={<RequireAuth><PrescriptionPrint /></RequireAuth>} />
+      <Route path="/print/history/:id" element={<RequireAuth><HistoryPrint /></RequireAuth>} />
       <Route path="/print/vaccination/:id" element={<RequireAuth><VaccinationPrint /></RequireAuth>} />
       <Route path="/print/receipt/:id"element={<RequireAuth><ReceiptPrint /></RequireAuth>} />
       <Route path="*" element={

@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, ageText, fmtDate } from '../api'
+import { api, ageText, fmtDate, treatmentText } from '../api'
 import DatePicker from './DatePicker'
 
-const blankItem = () => ({ medicineName: '', treatment: '' })
-// A prescription written before Treatment existed shows its old dosage, timing, days and instructions as the treatment
-const legacyTreatment = (i) => i.treatment ? i : {
-  ...i, treatment: [i.dosage, i.timing, i.days ? i.days + ' days' : '', i.instructions].filter(Boolean).join(', '),
-}
+const blankItem = () => ({ medicineName: '', treatment: '', days: null })
+// A prescription written before Treatment existed shows its old dosage, timing and instructions as the treatment
+const legacyTreatment = (i) => ({ ...i, treatment: treatmentText(i) })
 const empty = { complaints: '', examination: '', bloodPressure: '', pulse: '', temperature: '', weight: '', spO2: '', diagnosis: '', investigations: '', advice: '', followUpDate: '', items: [blankItem()] }
 
 function MedicineInput({ value, onChange, onPick }) {
@@ -131,13 +129,14 @@ export function VisitEditor({ visitId, patientId: initialPatientId, appointmentI
           {lastVisit?.items?.length > 0 && <button type="button" className="small secondary" onClick={copyLast}>Copy last prescription</button>}
         </div>
         <table className="rx-table">
-          <thead><tr><th style={{ width: '35%' }}>Medicine</th><th>Treatment</th><th></th></tr></thead>
+          <thead><tr><th style={{ width: '35%' }}>Medicine</th><th>Treatment</th><th style={{ width: 110 }}>No. of days</th><th></th></tr></thead>
           <tbody>
             {v.items.map((it, idx) => (
               <tr key={idx}>
                 <td><MedicineInput value={it.medicineName} onChange={val => setItem(idx, { medicineName: val })}
                   onPick={m => setItem(idx, { medicineName: m.name })} /></td>
-                <td><textarea rows={2} className="treatment" value={it.treatment} onChange={e => setItem(idx, { treatment: e.target.value })} placeholder="e.g. 1 tablet twice a day after food for 5 days" /></td>
+                <td><textarea rows={2} className="treatment" value={it.treatment} onChange={e => setItem(idx, { treatment: e.target.value })} placeholder="e.g. 1 tablet twice a day after food" /></td>
+                <td><input type="number" min="1" max="999" aria-label="No. of days" value={it.days ?? ''} onChange={e => setItem(idx, { days: e.target.value ? Math.min(Math.max(Math.trunc(Number(e.target.value)), 1), 999) : null })} /></td>
                 <td><button type="button" className="small secondary" onClick={() => removeItem(idx)}>✕</button></td>
               </tr>
             ))}
