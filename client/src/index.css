@@ -259,3 +259,10 @@ textarea.treatment { min-height: 56px; resize: vertical; }
 td.vax-print { white-space: nowrap; width: 1%; padding-top: 16px; }
 /* Patient name on the prescription and vaccination printouts */
 .print-page .pt-name { font-size: 14pt; }
+/* History by date: keep the date on one line and the doctor's line breaks */
+table.visit-summary td { white-space: pre-wrap; vertical-align: top; }
+table.visit-summary th:first-child, table.visit-summary td:first-child { white-space: nowrap; width: 1%; }
+/* Visit Summary: the Print button sits level with the date boxes, below their labels, and is as tall */
+.toolbar.summary-filter { align-items: flex-end; }
+.summary-filter h2 { align-self: center; }
+.summary-filter .btn.summary-print { height: 38px; box-sizing: border-box; display: inline-flex; align-items: center; }

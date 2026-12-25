@@ -14,7 +14,8 @@ const blankItem = () => ({ key: nextKey++, vaccineName: '', brand: '', manufactu
 export default function VaccinationPanel({ patientId, onChange, onGiven }) {
   const [list, setList] = useState(null)
   const [recent, setRecent] = useState([]) // vaccines entered before, to fill in the details again
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(false) // the form is open, to add or to edit
+  const [editing, setEditing] = useState(null) // the record being corrected, or null when adding
   const [dateGiven, setDateGiven] = useState(todayStr)
   const [notes, setNotes] = useState('')
   const [items, setItems] = useState(() => [blankItem()])
@@ -27,7 +28,14 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
   useEffect(() => { setList(null); setAdding(false); setAdded(null); setErr(''); load() }, [patientId]) // eslint-disable-line
 
   const openForm = () => {
-    setErr(''); setAdded(null); setDateGiven(todayStr()); setNotes(''); setItems([blankItem()]); setAdding(true)
+    setErr(''); setAdded(null); setEditing(null); setDateGiven(todayStr()); setNotes(''); setItems([blankItem()]); setAdding(true)
+    api.get('/vaccinations/recent').then(setRecent).catch(() => {})
+  }
+  const openEdit = (x) => {
+    setErr(''); setAdded(null); setEditing(x); setDateGiven(x.dateGiven); setNotes(x.notes || '')
+    const item = blankItem()
+    for (const k of ['vaccineName', 'brand', 'manufacturer', 'batchNo', 'expiryDate', 'doseLabel']) item[k] = x[k] || ''
+    setItems([item]); setAdding(true)
     api.get('/vaccinations/recent').then(setRecent).catch(() => {})
   }
   const patchItem = (key, patch) => setItems(prev => prev.map(it => it.key === key ? { ...it, ...patch } : it))
@@ -45,11 +53,6 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
     }))
   }
   const setExpiry = (key) => (v) => patchItem(key, { expiryDate: v })
-  const setGiven = (v) => {
-    setDateGiven(v)
-    // an expiry before the new date given is no longer possible
-    setItems(prev => prev.map(it => it.expiryDate && v && it.expiryDate < v ? { ...it, expiryDate: '' } : it))
-  }
   const addRow = () => setItems(prev => [...prev, blankItem()])
   const removeRow = (key) => setItems(prev => prev.filter(it => it.key !== key))
 
@@ -62,10 +65,14 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
     }
     setBusy(true)
     try {
-      const r = await api.post(`/patients/${patientId}/vaccinations`, {
-        dateGiven, notes, items: items.map(({ key, ...rest }) => rest), // eslint-disable-line no-unused-vars
-      })
-      setAdded(r); setAdding(false); load(); onChange?.(); onGiven?.(r)
+      const body = { dateGiven, notes, items: items.map(({ key, ...rest }) => rest) } // eslint-disable-line no-unused-vars
+      if (editing) {
+        await api.put('/vaccinations/' + editing.id, body)
+        setAdding(false); load(); onChange?.()
+      } else {
+        const r = await api.post(`/patients/${patientId}/vaccinations`, body)
+        setAdded(r); setAdding(false); load(); onChange?.(); onGiven?.(r)
+      }
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   const remove = async (x) => {
@@ -76,7 +83,7 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
     })
     if (!ok) return
     setErr('')
-    try { await api.del('/vaccinations/' + x.id); load(); onChange?.() } catch (ex) { setErr(ex.message) }
+    try { await api.del('/vaccinations/' + x.id); if (editing?.id === x.id) setAdding(false); load(); onChange?.() } catch (ex) { setErr(ex.message) }
   }
 
   const today = todayStr()
@@ -102,17 +109,18 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
           <a href={'/print/vaccination/' + added[0].id} target="_blank" rel="noreferrer">Print record</a></div>
       )}
       {adding && (
-        <form onSubmit={give} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
+        <form key={editing?.id || 'new'} onSubmit={give} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
+          {editing && <h3 style={{ margin: '0 0 8px' }}>Edit {editing.vaccineName}</h3>}
           <div className="row">
-            <div className="shrink"><label>Date given *</label><DatePicker label="Date given" value={dateGiven} onChange={setGiven} min={minYear} max={today} /></div>
-            <div style={{ flex: 3 }}><label>Notes (for all vaccines below)</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Reaction, remarks" /></div>
+            <div className="shrink"><label>Date given *</label><DatePicker label="Date given" value={dateGiven} onChange={setDateGiven} min={minYear} /></div>
+            <div style={{ flex: 3 }}><label>Notes (for all vaccines {editing ? 'of this day' : 'below'})</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Reaction, remarks" /></div>
           </div>
           <datalist id="vax-names">{names.map(n => <option key={n} value={n} />)}</datalist>
           <datalist id="vax-doses">{DOSES.map(d => <option key={d} value={d} />)}</datalist>
           {items.map((it, i) => (
             <div className="vax-row" key={it.key}>
               <div className="vax-row-head">
-                <strong>Vaccine {i + 1}</strong>
+                <strong>{editing ? 'Vaccine' : `Vaccine ${i + 1}`}</strong>
                 {items.length > 1 && <button type="button" className="link" onClick={() => removeRow(it.key)}>Remove</button>}
               </div>
               <div className="row">
@@ -123,15 +131,15 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
               </div>
               <div className="row" style={{ marginTop: 12 }}>
                 <div><label>Batch no *</label><input required value={it.batchNo} onChange={field(it.key, 'batchNo')} /></div>
-                <div><label>Expiry date *</label><DatePicker label={`Expiry date of vaccine ${i + 1}`} value={it.expiryDate} onChange={setExpiry(it.key)} min={dateGiven || undefined} /></div>
+                <div><label>Expiry date *</label><DatePicker label={`Expiry date of vaccine ${i + 1}`} value={it.expiryDate} onChange={setExpiry(it.key)} /></div>
                 <div><label>Dose</label><input list="vax-doses" value={it.doseLabel} onChange={field(it.key, 'doseLabel')} placeholder="Dose 1" /></div>
               </div>
             </div>
           ))}
           <div className="toolbar" style={{ marginTop: 12, marginBottom: 0 }}>
-            <button type="button" className="secondary" onClick={addRow}>+ Add another vaccine</button>
+            {!editing && <button type="button" className="secondary" onClick={addRow}>+ Add another vaccine</button>}
             <span style={{ flex: 1 }} />
-            <button disabled={busy}>{items.length > 1 ? `Save ${items.length} vaccinations` : 'Save vaccination'}</button>
+            <button disabled={busy}>{editing ? 'Save changes' : items.length > 1 ? `Save ${items.length} vaccinations` : 'Save vaccination'}</button>
             <button type="button" className="secondary" onClick={() => { setAdding(false); setErr('') }}>Cancel</button>
           </div>
         </form>
@@ -153,7 +161,10 @@ export default function VaccinationPanel({ patientId, onChange, onGiven }) {
                           <strong>{x.vaccineName}</strong>
                           <div className="muted">{[x.brand, x.manufacturer !== x.brand && x.manufacturer, 'Batch ' + x.batchNo, x.expiryDate && 'Expires ' + fmtDate(x.expiryDate), x.doseLabel].filter(Boolean).join(' · ')}</div>
                         </div>
-                        <button type="button" className="small secondary" onClick={() => remove(x)} title="Delete this vaccine" aria-label={`Delete ${x.vaccineName}`}>Delete</button>
+                        <div className="row-actions" style={{ flexWrap: 'nowrap' }}>
+                          <button type="button" className="small secondary" onClick={() => openEdit(x)} title="Edit this vaccine" aria-label={`Edit ${x.vaccineName}`}>Edit</button>
+                          <button type="button" className="small secondary" onClick={() => remove(x)} title="Delete this vaccine" aria-label={`Delete ${x.vaccineName}`}>Delete</button>
+                        </div>
                       </div>
                     ))}
                     {notesText && <div className="muted" style={{ marginTop: 4 }}>Notes: {notesText}</div>}

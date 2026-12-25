@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, ageText, fmtDate, fmtDateTime, money, RELATIONS } from '../api'
+import { api, ageText, fmtDate, todayStr, fmtDateTime, money, RELATIONS, treatmentText } from '../api'
 import PatientPicker from './PatientPicker'
 import VaccinationPanel from './VaccinationPanel'
+import DatePicker from './DatePicker'
+import VisitSummary, { visitsBetween } from './VisitSummary'
 
 export default function PatientDetail() {
   const { id } = useParams()
@@ -22,6 +24,12 @@ export default function PatientDetail() {
     if (!confirm('Delete this patient?')) return
     try { await api.del('/patients/' + id); nav('/patients') } catch (ex) { setErr(ex.message) }
   }
+
+  // From / To of the Visit Summary tab, kept in the address so it stays after coming back from printing
+  // Both start as today. A cleared date stays in the address as empty, so it does not jump back to today.
+  const from = sp.get('from') ?? todayStr(), to = sp.get('to') ?? todayStr()
+  const setRange = (key, value) => setSp(prev => { const next = new URLSearchParams(prev); next.set(key, value); return next }, { replace: true })
+  const inRange = visitsBetween(h.visits, from, to)
 
   // To add a feature later, add one entry here: its tab label and what it shows.
   const tabs = [
@@ -79,7 +87,7 @@ export default function PatientDetail() {
           {(v.bloodPressure || v.pulse || v.temperature || v.weight || v.spO2) && (
             <div className="muted">BP {v.bloodPressure || '-'} · Pulse {v.pulse || '-'} · Temp {v.temperature || '-'} · Wt {v.weight || '-'} · SpO2 {v.spO2 || '-'}</div>
           )}
-          {v.items.length > 0 && <div style={{ marginTop: 6 }}>{v.items.map(i => <div key={i.id} style={{ whiteSpace: 'pre-wrap' }}>• {i.medicineName} {(i.treatment || [i.dosage, i.timing, i.days ? i.days + ' days' : '', i.instructions].filter(Boolean).join(', '))}</div>)}</div>}
+          {v.items.length > 0 && <div style={{ marginTop: 6 }}>{v.items.map(i => <div key={i.id} style={{ whiteSpace: 'pre-wrap' }}>• {i.medicineName} {treatmentText(i)}{i.days ? ` (${i.days} days)` : ''}</div>)}</div>}
           {v.advice && <div style={{ marginTop: 6 }}><span className="muted">Advice:</span> {v.advice}</div>}
           {v.followUpDate && <div><span className="muted">Follow-up:</span> {fmtDate(v.followUpDate)}</div>}
         </div>
@@ -95,6 +103,18 @@ export default function PatientDetail() {
           </tbody></table>
       )}
     </> },
+
+    { key: 'summary', label: 'Visit Summary', render: () => (
+      <div className="card">
+        <div className="toolbar summary-filter">
+          <h2 style={{ margin: 0, flex: 1 }}>Visit summary ({inRange.length})</h2>
+          <div style={{ width: 170 }}><label>From date</label><DatePicker label="From date" value={from} onChange={v => setRange('from', v)} /></div>
+          <div style={{ width: 170 }}><label>To date</label><DatePicker label="To date" value={to} onChange={v => setRange('to', v)} min={from || undefined} /></div>
+          {inRange.length > 0 && <Link className="btn summary-print" to={`/print/history/${p.id}?${new URLSearchParams({ from, to })}`}>Print</Link>}
+        </div>
+        <VisitSummary visits={inRange} />
+      </div>
+    ) },
 
     { key: 'vaccinations', label: 'Vaccinations', count: h.vaccinationCount, render: () => <VaccinationPanel patientId={p.id} onChange={load} /> },
   ]

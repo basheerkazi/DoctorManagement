@@ -71,5 +71,9 @@ export const ageText = (p) => {
   return a + ' yrs'
 }
 
+// How a medicine is to be taken. Prescriptions written before Treatment existed show their old dosage, timing and instructions.
+// The number of days is shown separately.
+export const treatmentText = (i) => i.treatment || [i.dosage, i.timing, i.instructions].filter(Boolean).join(', ')
+
 export const RELATIONS = ['Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Grandfather', 'Grandmother',
   'Grandson', 'Granddaughter', 'Son-in-law', 'Daughter-in-law', 'Father-in-law', 'Mother-in-law', 'Other']
